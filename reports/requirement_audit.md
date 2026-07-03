@@ -1,8 +1,8 @@
 # Requirement Audit
 
-- Created: `2026-07-03T10:31:18+00:00`
+- Created: `2026-07-03T11:11:37+00:00`
 - Objective: `/home/vitalyr/.codex/attachments/046505e2-845f-4fd2-8fcf-16fdd6ab9963/pasted-text-1.txt`
-- Latest manifest: `data/raw/phase44_all_sass_control_20260703_181752/manifest.json`
+- Latest manifest: `data/raw/phase45_all_compile_artifacts_v2_20260703_190359/manifest.json`
 - Completion achieved: `False`
 - Completion note: Scaffold, smoke evidence, SASS/web reports, latency/issue/async slices, and workload GEMM/attention slice are present, but most full research suites remain partial.
 
@@ -10,8 +10,8 @@
 
 | Status | Count |
 |---|---:|
-| complete | 6 |
-| partial | 12 |
+| complete | 7 |
+| partial | 11 |
 | missing | 0 |
 | deferred | 0 |
 | total | 18 |
@@ -37,9 +37,9 @@
 | repo_scaffold | complete | 45 scaffold paths present | none | none |
 | docker_environment | complete | Dockerfile and Jetson runtime runner scripts are present | none | none |
 | host_perf_safety | complete | host_prepare_perf_mode.sh records state and avoids automatic reboot | none | none |
-| device_query_environment | partial | data/raw/phase44_all_sass_control_20260703_181752/manifest.json reports device NVIDIA Thor<br>toolchain.json captured nvcc/ptxas/cuobjdump/nvdisasm/nvidia-smi<br>ldd captured for 5 key binaries<br>CUDA samples deviceQuery raw stdout captured (cuda_samples_deviceQuery_stdout.txt) | none | none |
-| cmake_codegen | partial | sm_110 and sm_110a probes are recorded in manifests<br>compute_110 and compute_110a compile-only probes are recorded in manifests<br>CMake uses --keep-dir build/keep/<target> | compile artifact retention is smoke-target scoped, not every planned case | none |
-| timing_statistics | partial | 344 benchmark summary rows in data/raw/phase44_all_sass_control_20260703_181752/manifest.json<br>summaries include min, median, p05/p95, stdev, and outlier_count | Only smoke cases are measured; full generated case matrix is pending | none |
+| device_query_environment | partial | data/raw/phase45_all_compile_artifacts_v2_20260703_190359/manifest.json reports device NVIDIA Thor<br>toolchain.json captured nvcc/ptxas/cuobjdump/nvdisasm/nvidia-smi<br>ldd captured for 5 key binaries<br>CUDA samples deviceQuery raw stdout captured (cuda_samples_deviceQuery_stdout.txt) | none | none |
+| cmake_codegen | complete | sm_110 and sm_110a probes are recorded in manifests<br>compute_110 and compute_110a compile-only probes are recorded in manifests<br>CMake uses --keep-dir build/keep/<target><br>17/17 complete compile artifact targets recorded | none | none |
+| timing_statistics | partial | 344 benchmark summary rows in data/raw/phase45_all_compile_artifacts_v2_20260703_190359/manifest.json<br>summaries include min, median, p05/p95, stdev, and outlier_count | Only smoke cases are measured; full generated case matrix is pending | none |
 | sass_validation | partial | 344 rows have opcode evidence<br>1 rows have strict SASS count matches<br>data/processed/sass_manifest.json exists<br>344 rows include SASS control/scheduling raw words<br>344 rows include helper opcode summaries | Looped smoke payloads do not strict-match most expected instruction counts | none |
 | full_latency_throughput | partial | 33 dependent-chain latency rows exist<br>253 BRA/DADD/DFMA/DMUL/F2FP/FADD/FFMA/FLO/FMUL/IADD3/IDP/IMAD/ISETP/LDGSTS/LOP3/MATCH/MUFU/POPC/PRMT/REDUX/S2UR/SEL/SHF/SHFL/VOTE ILP throughput rows exist<br>40 instruction compile probe rows recorded<br>46 instruction matrix status rows recorded<br>43 instruction status rows are measured<br>0 instruction status rows are compile-supported only<br>3 instruction status rows are runtime-supported only<br>0 instruction status rows are unsupported by compile probe | Compile/runtime probe coverage now exists for every instruction status row<br>Residual runtime-supported-only forms currently lack observed native SASS opcode evidence or lower through helper/software paths: INT32_DIV, INT64_DIV, P2R | Keep residual latency rows as support evidence until a native opcode or architecture-specific measurement method is available<br>Avoid promoting software-lowered helper sequences as measured latency/throughput kernels |
 | issue_pipeline_scheduler | partial | 14 issue-pipeline summary rows recorded<br>3 single-pipeline saturation rows recorded<br>2 co-issue matrix rows recorded<br>9 active-warp sweep rows recorded<br>pipeline_coissue_matrix.csv generated<br>warp_scheduler_sweep.csv generated<br>subcore_model.md generated | none | none |

@@ -66,6 +66,8 @@ def build_params(manifest):
         "toolchain_ldd": manifest.get("toolchain_ldd", {}),
         "cuda_samples_device_query": manifest.get("cuda_samples_device_query", {}),
         "arch_probes": manifest.get("arch_probes", {}),
+        "compile_artifacts": manifest.get("compile_artifacts", {}),
+        "compile_artifact_rows": manifest.get("compile_artifact_rows", []),
         "power_mode": manifest.get("power_mode", {}),
         "suite_scaffold": manifest.get("suite_scaffold", []),
         "instruction_latency": {
@@ -418,6 +420,8 @@ def build_paper_html(input_dir, params):
     power_model = manifest.get("power_empirical_model", {})
     cuda_samples = manifest.get("cuda_samples_device_query", {})
     scaffold = manifest.get("suite_scaffold", [])
+    compile_artifacts = manifest.get("compile_artifacts", {})
+    compile_artifact_rows = manifest.get("compile_artifact_rows", [])
     measured_instr = [row for row in status_rows if row.get("status") == "measured"]
     residual_instr = [
         row
@@ -527,6 +531,28 @@ def build_paper_html(input_dir, params):
         if sass_helper_rows
         else "当前 manifest 尚未携带 helper opcode summary。"
     )
+    complete_compile_artifact_targets = int(
+        compile_artifacts.get(
+            "complete_targets",
+            sum(1 for row in compile_artifact_rows if row.get("complete")),
+        )
+        or 0
+    )
+    total_compile_artifact_targets = int(
+        compile_artifacts.get("targets", len(compile_artifact_rows)) or 0
+    )
+    compile_artifact_note = (
+        f"complete compile artifact targets: {complete_compile_artifact_targets}/{total_compile_artifact_targets}。"
+        if total_compile_artifact_targets
+        else "当前 manifest 尚未记录 compile artifact retention rows。"
+    )
+    complete_compile_rows = [row for row in compile_artifact_rows if row.get("complete")]
+    incomplete_compile_rows = [row for row in compile_artifact_rows if not row.get("complete")]
+    compile_target_examples = ", ".join(
+        str(row.get("target", "unknown")) for row in complete_compile_rows[:6]
+    )
+    if not compile_target_examples:
+        compile_target_examples = "未记录"
 
     return f"""<!doctype html>
 <html lang="zh-CN">
@@ -567,6 +593,7 @@ def build_paper_html(input_dir, params):
         <li><a href="#evidence">证据边界与方法</a></li>
         <li><a href="#official-alignment">官方规格与本机证据的对齐</a></li>
         <li><a href="#methodology">微基准设计</a></li>
+        <li><a href="#compile-artifacts">编译产物留档与复现性</a></li>
         <li><a href="#platform">平台与 SM_110 基线</a></li>
         <li><a href="#instructions">指令延迟与吞吐</a></li>
         <li><a href="#pipeline">issue pipeline 与 warp scheduler</a></li>
@@ -634,6 +661,20 @@ def build_paper_html(input_dir, params):
       <p>memory suite 用 pointer chase、coalesced bandwidth、cache operator、UVM/coherence、PMU/perf 和 capacity touch 分别探测不同层面。pointer chase 更接近访问延迟，bandwidth 更接近流式吞吐，cache operator 只说明特定 PTX hint 的 lowering 和性能趋势。</p>
       <p>Tensor Core suite 分两层：WMMA probe 测 CUDA C++ API 的传统入口，CUTLASS/TCGen05 行测 Blackwell 上更地道的 MMA 路径。若两者冲突，应优先按“它们测的不是同一个层级”解释。</p>
       <p>power suite 使用 host telemetry，不修改 OCP/TDP/thermal 保护，不自动 reboot，也不把 MAXN 当作默认行为。若温度或 throttling 事件触发，正确行为是停止测试并把 run 标为 invalid。</p>
+    </section>
+
+    <section id="compile-artifacts" class="paper-section">
+      <h2>编译产物留档与复现性</h2>
+      <p>Phase45 把“跑出 benchmark”推进到“能审计 benchmark 是怎么被编译出来的”。每个测量 target 都要能从 CMake target 回到源文件、可执行文件、<code>--keep</code> 目录、<code>.ptx</code>、<code>.cubin</code>、<code>cuobjdump</code> SASS、<code>nvdisasm</code> SASS、CMake configure log 和 build log。</p>
+      <p>{html.escape(compile_artifact_note)} 这些行不是性能结果，而是复现性约束：如果某个结论需要核对 SASS lowering，读者应该能直接从 manifest 找到对应 target 的 cubin 和两个反汇编输出，而不是只能相信报告文字。</p>
+      <p>当前完整测量 target 示例包括 <code>{html.escape(compile_target_examples)}</code>。<code>device_query</code> 这类平台探测程序用于环境识别，不作为 microbenchmark payload target 统计；测量 target 才要求完整的 PTX/cubin/SASS 留档闭环。</p>
+      <p>这里尤其修正了一个工具层细节：<code>nvdisasm</code> 应针对 kept <code>.cubin</code> 运行，而不是直接作用在完整 host executable 上。这样生成的 <code>*.nvdisasm.sass</code> 与 <code>*.cuobjdump.sass</code> 可以并列进入证据链。</p>
+      <p>若本节出现 incomplete 行，优先检查 <code>compile_artifacts.json</code>。常见原因包括 target 没有被当前 suite 构建、CMake keep 目录缺失、反汇编工具失败，或报告生成使用了测试临时 manifest。</p>
+      <ul>
+        <li>完整 target 数：{html.escape(str(complete_compile_artifact_targets))}/{html.escape(str(total_compile_artifact_targets))}。</li>
+        <li>不完整 target 数：{html.escape(str(len(incomplete_compile_rows)))}。</li>
+        <li>原始索引：<code>{html.escape(str(compile_artifacts.get("raw", "compile_artifacts.json")))}</code>。</li>
+      </ul>
     </section>
 
     <section id="platform" class="paper-section">
@@ -713,6 +754,7 @@ def build_paper_html(input_dir, params):
       <h2>可复现工件地图</h2>
       <p><code>docs/index.html</code> 是面向快速浏览的数据报告；<code>docs/paper.html</code> 是本文这样的中文综述；<code>docs/manifest.json</code> 是发布页使用的证据索引；<code>docs/thor_sm110_params.json</code> 是机器可读参数和摘要。</p>
       <p><code>reports/thor_sm110_report.md</code> 保留自动生成的 Markdown 报告，适合 diff；<code>reports/requirement_audit.json</code> 和 <code>reports/requirement_audit.md</code> 记录目标完成度和缺口；<code>data/raw/</code> 保存本地完整 run 输出。</p>
+      <p><code>compile_artifacts.json</code> 是 Phase45 后新增的编译留档索引，用来把源文件、CMake target、<code>.ptx</code>/<code>.cubin</code>、<code>cuobjdump</code>/<code>nvdisasm</code> 输出和构建日志连在一起。它补的是“如何证明这个 SASS 来自这个 target”的链路。</p>
       <p>若要复现实验，优先从 <code>scripts/run_all.py --suite all --arch sm_110a</code> 开始，再按需要缩小到 latency、memory、tensorcore 或 power。若要验证某个结论，先从 params JSON 找 case，再回到 manifest 中对应的 raw artifact 和 SASS manifest。</p>
     </section>
 
@@ -1145,6 +1187,8 @@ def build_report(input_dir):
     benchmarks = manifest.get("benchmarks", [])
     unsupported = manifest.get("unsupported_features", [])
     arch_probes = manifest.get("arch_probes", {})
+    compile_artifacts = manifest.get("compile_artifacts", {})
+    compile_artifact_rows = manifest.get("compile_artifact_rows", [])
     suite_scaffold = manifest.get("suite_scaffold", [])
     instruction_matrix_status = manifest.get("instruction_matrix_status", [])
     issue_pipeline_artifacts = manifest.get("issue_pipeline", {})
@@ -1276,6 +1320,30 @@ def build_report(input_dir):
     lines.append("")
     lines.append("### Suite Scaffold")
     lines.append(_suite_scaffold(suite_scaffold))
+
+    if compile_artifacts or compile_artifact_rows:
+        complete_targets = compile_artifacts.get(
+            "complete_targets",
+            sum(1 for row in compile_artifact_rows if row.get("complete")),
+        )
+        total_targets = compile_artifacts.get("targets", len(compile_artifact_rows))
+        lines.append("### Compile Artifact Retention")
+        lines.append(f"- complete compile artifact targets: {complete_targets}/{total_targets}")
+        if compile_artifacts.get("raw"):
+            lines.append(f"- raw artifact manifest: `{compile_artifacts['raw']}`")
+        for row in compile_artifact_rows[:8]:
+            lines.append(
+                "- {target}: ptx={ptx}, cubin={cubin}, cuobjdump={cuobjdump}, nvdisasm={nvdisasm}".format(
+                    target=row.get("target", "unknown"),
+                    ptx=row.get("ptx_count", 0),
+                    cubin=row.get("cubin_count", 0),
+                    cuobjdump=bool(row.get("cuobjdump_exists")),
+                    nvdisasm=bool(row.get("nvdisasm_exists")),
+                )
+            )
+        if len(compile_artifact_rows) > 8:
+            lines.append(f"- {len(compile_artifact_rows) - 8} additional target artifact rows are in params JSON.")
+        lines.append("")
 
     lines.append("## 3. Instruction Latency and Throughput")
     lines.append(_table(benchmarks))

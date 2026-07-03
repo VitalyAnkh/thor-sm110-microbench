@@ -59,6 +59,7 @@ ASYNC_TMA_BANDWIDTH_NAME = "async_tma_bandwidth.csv"
 TENSORCORE_FEATURE_MATRIX_NAME = "tensorcore_feature_matrix.md"
 TENSORCORE_LATENCY_NAME = "tensorcore_latency_throughput.csv"
 TENSORCORE_CUTLASS_NAME = "cutlass_profiler_best.csv"
+COMPILE_ARTIFACTS_NAME = "compile_artifacts.json"
 CUTLASS_PROFILER_KERNELS = [
     "cutlass_tensorop_s16816gemm_f16_256x128_32x3_nn_align8",
     "cutlass_tensorop_s16816gemm_bf16_256x128_32x3_nn_align8",
@@ -1005,6 +1006,20 @@ def executable_path(build_dir, target):
     return path if path.exists() else None
 
 
+def kept_artifact_dir(target):
+    return ROOT / "build" / "keep" / target
+
+
+def kept_cubin_for_target(target):
+    keep_dir = kept_artifact_dir(target)
+    cubins = sorted(keep_dir.glob("*.cubin")) if keep_dir.exists() else []
+    return cubins[0] if cubins else None
+
+
+def nvdisasm_input_path(build_dir, target):
+    return kept_cubin_for_target(target) or executable_path(build_dir, target)
+
+
 def run_target(build_dir, target, arch, reps, output_dir):
     exe = executable_path(build_dir, target)
     result_path = output_dir / f"{target}.jsonl"
@@ -1056,15 +1071,113 @@ def dump_sass(build_dir, target, output_dir):
 
     if shutil.which("nvdisasm"):
         disasm_path = sass_dir / f"{target}.nvdisasm.sass"
-        run = run_command(["nvdisasm", str(exe)], timeout=120)
+        disasm_input = nvdisasm_input_path(build_dir, target)
+        run = run_command(["nvdisasm", str(disasm_input)], timeout=120)
         write_command_log(sass_dir / f"{target}.nvdisasm.log", run)
         if run["returncode"] == 0:
             disasm_path.write_text(run["stdout"])
             result["nvdisasm"] = str(disasm_path)
+            result["nvdisasm_input"] = str(disasm_input)
             result["available"] = True
 
     result["entries"] = entries
     return result
+
+
+def target_sources_from_cmake(cmake_path=None):
+    cmake_path = Path(cmake_path or ROOT / "CMakeLists.txt")
+    if not cmake_path.exists():
+        return {}
+    text = cmake_path.read_text(errors="replace")
+    return {
+        match.group(1): match.group(2)
+        for match in re.finditer(r"add_cuda_benchmark\(\s*(\S+)\s+([^) \t\r\n]+\.cu)\s*\)", text)
+    }
+
+
+def _unique_suite_targets(suite_scaffold):
+    targets = []
+    seen = set()
+    for row in suite_scaffold:
+        for target in row.get("targets", []):
+            if target == "device_query":
+                continue
+            if target not in seen:
+                seen.add(target)
+                targets.append(target)
+    return targets
+
+
+def collect_compile_artifacts(build_dir, output_dir, suite_scaffold, sass_results):
+    build_dir = Path(build_dir) if build_dir else None
+    output_dir = Path(output_dir)
+    source_map = target_sources_from_cmake()
+    sass_by_target = {row.get("target"): row for row in sass_results}
+    rows = []
+    for target in _unique_suite_targets(suite_scaffold):
+        source = source_map.get(target)
+        source_path = ROOT / source if source else None
+        keep_dir = kept_artifact_dir(target)
+        ptx_files = sorted(str(path) for path in keep_dir.glob("*.ptx")) if keep_dir.exists() else []
+        cubin_files = sorted(str(path) for path in keep_dir.glob("*.cubin")) if keep_dir.exists() else []
+        exe = executable_path(build_dir, target) if build_dir else None
+        sass = sass_by_target.get(target, {})
+        cuobjdump_path = Path(sass.get("cuobjdump", "")) if sass.get("cuobjdump") else None
+        nvdisasm_path = Path(sass.get("nvdisasm", "")) if sass.get("nvdisasm") else None
+        cuobjdump_log = output_dir / "sass" / f"{target}.cuobjdump.log"
+        nvdisasm_log = output_dir / "sass" / f"{target}.nvdisasm.log"
+        row = {
+            "target": target,
+            "source": source,
+            "source_exists": bool(source_path and source_path.exists()),
+            "executable": str(exe) if exe else None,
+            "executable_exists": bool(exe and exe.exists()),
+            "keep_dir": str(keep_dir),
+            "keep_dir_exists": keep_dir.exists(),
+            "ptx_files": ptx_files,
+            "ptx_count": len(ptx_files),
+            "cubin_files": cubin_files,
+            "cubin_count": len(cubin_files),
+            "cuobjdump": str(cuobjdump_path) if cuobjdump_path else None,
+            "cuobjdump_exists": bool(cuobjdump_path and cuobjdump_path.exists()),
+            "cuobjdump_log": str(cuobjdump_log),
+            "cuobjdump_log_exists": cuobjdump_log.exists(),
+            "nvdisasm": str(nvdisasm_path) if nvdisasm_path else None,
+            "nvdisasm_exists": bool(nvdisasm_path and nvdisasm_path.exists()),
+            "nvdisasm_log": str(nvdisasm_log),
+            "nvdisasm_log_exists": nvdisasm_log.exists(),
+            "nvdisasm_input": sass.get("nvdisasm_input"),
+            "cmake_configure_log": str(output_dir / "cmake_configure.log"),
+            "cmake_configure_log_exists": (output_dir / "cmake_configure.log").exists(),
+            "cmake_build_log": str(output_dir / "cmake_build.log"),
+            "cmake_build_log_exists": (output_dir / "cmake_build.log").exists(),
+        }
+        row["complete"] = all(
+            [
+                row["source_exists"],
+                row["executable_exists"],
+                row["keep_dir_exists"],
+                row["ptx_count"] > 0,
+                row["cubin_count"] > 0,
+                row["cuobjdump_exists"],
+                row["cuobjdump_log_exists"],
+                row["nvdisasm_exists"],
+                row["nvdisasm_log_exists"],
+                row["cmake_configure_log_exists"],
+                row["cmake_build_log_exists"],
+            ]
+        )
+        rows.append(row)
+    return rows
+
+
+def write_compile_artifacts(output_dir, rows):
+    (Path(output_dir) / COMPILE_ARTIFACTS_NAME).write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n")
+    return {
+        "raw": COMPILE_ARTIFACTS_NAME,
+        "targets": len(rows),
+        "complete_targets": sum(1 for row in rows if row.get("complete")),
+    }
 
 
 def compact_sass_results(sass_results, sample_limit=8):
@@ -3744,6 +3857,16 @@ def create_manifest(args, output_dir, toolchain, selected_arch, fallback, probes
         )
     instruction_matrix_status = build_instruction_matrix_status(benchmarks, instruction_compile_probes)
     write_instruction_matrix_status(output_dir, benchmarks, instruction_compile_probes)
+    compile_artifact_rows = []
+    compile_artifacts = {}
+    if build_result.get("available") and not dry_run:
+        compile_artifact_rows = collect_compile_artifacts(
+            build_result.get("build_dir"),
+            output_dir,
+            suite_scaffold,
+            sass_results,
+        )
+        compile_artifacts = write_compile_artifacts(output_dir, compile_artifact_rows)
 
     unsupported = []
     for name, probe in probes.items():
@@ -3796,6 +3919,8 @@ def create_manifest(args, output_dir, toolchain, selected_arch, fallback, probes
         "power_mode": {"mode": os.environ.get("THOR_POWER_MODE", "unknown")},
         "arch_probes": probes,
         "build": build_result,
+        "compile_artifacts": compile_artifacts,
+        "compile_artifact_rows": compile_artifact_rows,
         "runs": run_results,
         "sass": sass_results,
         "suite_scaffold": suite_scaffold,

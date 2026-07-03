@@ -265,6 +265,111 @@ class RunAllSassAnnotationTests(unittest.TestCase):
         self.assertFalse(statuses[0]["cleared"])
         self.assertIn("PermissionError", statuses[0]["reason"])
 
+    def test_dump_sass_uses_kept_cubin_for_nvdisasm(self):
+        mod = load_module("scripts/run_all.py", "run_all_nvdisasm_cubin")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            build_dir = root / "build/sm_110a"
+            build_dir.mkdir(parents=True)
+            exe = build_dir / "instruction_latency"
+            exe.write_text("elf placeholder\n")
+            keep_dir = root / "build/keep/instruction_latency"
+            keep_dir.mkdir(parents=True)
+            kept_cubin = keep_dir / "instruction_latency.cubin"
+            kept_cubin.write_text("cubin placeholder\n")
+            output_dir = root / "run"
+            output_dir.mkdir()
+            commands = []
+            original_root = mod.ROOT
+            original_which = mod.shutil.which
+            original_run = mod.run_command
+            try:
+                mod.ROOT = root
+                mod.shutil.which = lambda name: f"/usr/local/cuda/bin/{name}" if name in {"cuobjdump", "nvdisasm"} else original_which(name)
+
+                def fake_run(cmd, cwd=None, timeout=None):
+                    commands.append(cmd)
+                    return {
+                        "cmd": cmd,
+                        "cwd": str(root),
+                        "started": "2026-07-03T00:00:00+00:00",
+                        "finished": "2026-07-03T00:00:00+00:00",
+                        "returncode": 0,
+                        "stdout": "Function : kernel\n/*0000*/ IADD3 R1, R2, R3, RZ ;\n",
+                        "stderr": "",
+                    }
+
+                mod.run_command = fake_run
+                result = mod.dump_sass(build_dir, "instruction_latency", output_dir)
+                nvdisasm_sass_exists = (output_dir / "sass/instruction_latency.nvdisasm.sass").exists()
+            finally:
+                mod.ROOT = original_root
+                mod.shutil.which = original_which
+                mod.run_command = original_run
+
+        nvdisasm_cmds = [cmd for cmd in commands if cmd[0] == "nvdisasm"]
+        self.assertEqual(nvdisasm_cmds[0][1], str(kept_cubin))
+        self.assertEqual(result["nvdisasm_input"], str(kept_cubin))
+        self.assertTrue(nvdisasm_sass_exists)
+
+    def test_collect_compile_artifacts_records_target_source_keep_outputs_and_sass(self):
+        mod = load_module("scripts/run_all.py", "run_all_compile_artifacts")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "CMakeLists.txt").write_text(
+                "add_cuda_benchmark(device_query src/00_device_query/device_query.cu)\n"
+                "add_cuda_benchmark(instruction_latency src/03_instruction_latency/instruction_latency.cu)\n"
+            )
+            source = root / "src/03_instruction_latency/instruction_latency.cu"
+            source.parent.mkdir(parents=True)
+            source.write_text("__global__ void k() {}\n")
+            build_dir = root / "build/sm_110a"
+            build_dir.mkdir(parents=True)
+            (build_dir / "instruction_latency").write_text("exe\n")
+            keep_dir = root / "build/keep/instruction_latency"
+            keep_dir.mkdir(parents=True)
+            (keep_dir / "instruction_latency.ptx").write_text("// ptx\n")
+            (keep_dir / "instruction_latency.cubin").write_text("cubin\n")
+            output_dir = root / "run"
+            sass_dir = output_dir / "sass"
+            sass_dir.mkdir(parents=True)
+            (output_dir / "cmake_configure.log").write_text("configure\n")
+            (output_dir / "cmake_build.log").write_text("build\n")
+            (sass_dir / "instruction_latency.cuobjdump.log").write_text("cuobjdump log\n")
+            (sass_dir / "instruction_latency.nvdisasm.log").write_text("nvdisasm log\n")
+            (sass_dir / "instruction_latency.cuobjdump.sass").write_text("sass\n")
+            (sass_dir / "instruction_latency.nvdisasm.sass").write_text("nvdisasm sass\n")
+            original_root = mod.ROOT
+            try:
+                mod.ROOT = root
+                rows = mod.collect_compile_artifacts(
+                    build_dir,
+                    output_dir,
+                    [{"suite": "latency", "targets": ["device_query", "instruction_latency"]}],
+                    [
+                        {
+                            "target": "instruction_latency",
+                            "cuobjdump": str(sass_dir / "instruction_latency.cuobjdump.sass"),
+                            "nvdisasm": str(sass_dir / "instruction_latency.nvdisasm.sass"),
+                            "nvdisasm_input": str(keep_dir / "instruction_latency.cubin"),
+                        }
+                    ],
+                )
+            finally:
+                mod.ROOT = original_root
+
+        by_target = {row["target"]: row for row in rows}
+        row = by_target["instruction_latency"]
+        self.assertTrue(row["source_exists"])
+        self.assertTrue(row["executable_exists"])
+        self.assertEqual(row["ptx_count"], 1)
+        self.assertEqual(row["cubin_count"], 1)
+        self.assertTrue(row["cuobjdump_exists"])
+        self.assertTrue(row["nvdisasm_exists"])
+        self.assertTrue(row["cmake_configure_log_exists"])
+        self.assertTrue(row["cmake_build_log_exists"])
+        self.assertTrue(row["complete"])
+
     def test_annotate_sass_validation_links_opcode_evidence_without_strict_validity(self):
         mod = load_module("scripts/run_all.py", "run_all")
         benchmarks = [
@@ -1486,6 +1591,53 @@ class RunAllSassAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["invalid_phases"], ["load_probe"])
         self.assertTrue(summary["throttling_observed"])
         self.assertTrue(summary["over_temp_observed"])
+
+    def test_create_manifest_records_compile_artifact_summary(self):
+        mod = load_module("scripts/run_all.py", "run_all_compile_artifact_manifest")
+
+        class Args:
+            suite = "latency"
+            arch = "sm_110a"
+            reps = 3
+            dry_run = False
+
+        original_collect = getattr(mod, "collect_compile_artifacts", None)
+        original_write = getattr(mod, "write_compile_artifacts", None)
+        try:
+            mod.collect_compile_artifacts = lambda build_dir, output_dir, scaffold, sass: [
+                {"target": "instruction_latency", "complete": True, "ptx_count": 1, "cubin_count": 1}
+            ]
+            mod.write_compile_artifacts = lambda output_dir, rows: {
+                "raw": "compile_artifacts.json",
+                "targets": len(rows),
+                "complete_targets": sum(1 for row in rows if row.get("complete")),
+            }
+            with tempfile.TemporaryDirectory() as tmp:
+                output_dir = pathlib.Path(tmp)
+                manifest = mod.create_manifest(
+                    Args(),
+                    output_dir,
+                    {},
+                    "sm_110a",
+                    False,
+                    {"sm_110a": {"supported": True}},
+                    {"available": True, "build_required": True, "build_dir": str(output_dir / "build")},
+                    [],
+                    [],
+                    [{"suite": "latency", "status": "implemented_slice", "targets": ["instruction_latency"]}],
+                    False,
+                    [],
+                )
+        finally:
+            if original_collect is not None:
+                mod.collect_compile_artifacts = original_collect
+            if original_write is not None:
+                mod.write_compile_artifacts = original_write
+
+        self.assertEqual(manifest["compile_artifacts"]["raw"], "compile_artifacts.json")
+        self.assertEqual(manifest["compile_artifacts"]["targets"], 1)
+        self.assertEqual(manifest["compile_artifacts"]["complete_targets"], 1)
+        self.assertEqual(manifest["compile_artifact_rows"][0]["target"], "instruction_latency")
 
 
 class ToolchainCaptureTests(unittest.TestCase):
@@ -2744,6 +2896,29 @@ class ReportTests(unittest.TestCase):
         return {
             "device": {"name": "Jetson Thor", "compute_capability": "11.0"},
             "toolchain": {"nvcc": "Cuda compilation tools, release 13.0"},
+            "compile_artifacts": {
+                "raw": "compile_artifacts.json",
+                "targets": 2,
+                "complete_targets": 2,
+            },
+            "compile_artifact_rows": [
+                {
+                    "target": "device_query",
+                    "complete": True,
+                    "ptx_count": 1,
+                    "cubin_count": 1,
+                    "cuobjdump_exists": True,
+                    "nvdisasm_exists": True,
+                },
+                {
+                    "target": "instruction_latency",
+                    "complete": True,
+                    "ptx_count": 1,
+                    "cubin_count": 1,
+                    "cuobjdump_exists": True,
+                    "nvdisasm_exists": True,
+                },
+            ],
             "cuda_samples_device_query": {
                 "available": True,
                 "stdout_artifact": "cuda_samples_deviceQuery_stdout.txt",
@@ -2838,6 +3013,10 @@ class ReportTests(unittest.TestCase):
         self.assertIn("IADD3 present (4)", report)
         self.assertIn("control words 4/4", report)
         self.assertIn("helpers 3 inst / 2 opcodes", report)
+        self.assertIn("Compile Artifact Retention", report)
+        self.assertIn("complete compile artifact targets: 2/2", report)
+        self.assertEqual(params["compile_artifacts"]["complete_targets"], 2)
+        self.assertEqual(params["compile_artifact_rows"][1]["target"], "instruction_latency")
         self.assertIn("ffma_ilp32_throughput", report)
         self.assertIn("static 64; dynamic payload 32768", report)
         self.assertIn("sass_manifest.json#iadd3_dep_chain", report)
@@ -3454,6 +3633,11 @@ class ReportTests(unittest.TestCase):
             self.assertIn("SASS validation", paper)
             self.assertIn("raw control/scheduling word", paper)
             self.assertIn("helper opcode summary", paper)
+            self.assertIn("编译产物留档", paper)
+            self.assertIn("complete compile artifact targets", paper)
+            self.assertIn(".ptx", paper)
+            self.assertIn(".cubin", paper)
+            self.assertIn("nvdisasm", paper)
             self.assertIn("官方规格与本机证据的对齐", paper)
             self.assertIn("tcgen05.mma", paper)
             self.assertIn("WMMA 只是兼容性探针", paper)
@@ -4642,6 +4826,23 @@ class RequirementAuditTests(unittest.TestCase):
                 "toolchain_ldd": {
                     "nvcc": {"available": True, "binary": "/usr/local/cuda/bin/nvcc", "returncode": 0}
                 },
+                "compile_artifacts": {
+                    "raw": "compile_artifacts.json",
+                    "targets": 1,
+                    "complete_targets": 1,
+                },
+                "compile_artifact_rows": [
+                    {
+                        "target": "instruction_latency",
+                        "complete": True,
+                        "source_exists": True,
+                        "executable_exists": True,
+                        "ptx_count": 1,
+                        "cubin_count": 1,
+                        "cuobjdump_exists": True,
+                        "nvdisasm_exists": True,
+                    }
+                ],
                 "cuda_samples_device_query": {
                     "available": True,
                     "stdout_artifact": "cuda_samples_deviceQuery_stdout.txt",
@@ -4662,6 +4863,8 @@ class RequirementAuditTests(unittest.TestCase):
         self.assertTrue(any("CUDA samples deviceQuery" in evidence for evidence in device["evidence"]))
         self.assertFalse(any("compute_110 and compute_110a" in gap for gap in cmake["gaps"]))
         self.assertTrue(any("compile-only probes" in evidence for evidence in cmake["evidence"]))
+        self.assertFalse(any("compile artifact retention" in gap for gap in cmake["gaps"]))
+        self.assertTrue(any("complete compile artifact targets" in evidence for evidence in cmake["evidence"]))
         sass = by_id["sass_validation"]
         self.assertFalse(any("Control-code/scheduling fields are not parsed" in gap for gap in sass["gaps"]))
         self.assertFalse(any("Unexpected helper instruction filtering is limited" in gap for gap in sass["gaps"]))

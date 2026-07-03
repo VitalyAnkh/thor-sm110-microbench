@@ -33,6 +33,19 @@
 - power: implemented_probe_slice (power_model.csv, thermal_guard_log.jsonl, power_active_sm_scaling.csv, power_workload_classes.csv, power_rail_aggregation.csv, power_empirical_model.json)
 - workload_gemm_attention: implemented_slice (gemm_baselines.csv, attention_component_breakdown.csv, attention_full_kernels.csv)
 
+### Compile Artifact Retention
+- complete compile artifact targets: 17/17
+- raw artifact manifest: `compile_artifacts.json`
+- timer_calibration: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- instruction_latency: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- shared_latency: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- pointer_chase: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- tensorcore_probe: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- instruction_throughput: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- issue_pipeline: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- memory_bandwidth: ptx=1, cubin=1, cuobjdump=True, nvdisasm=True
+- 9 additional target artifact rows are in params JSON.
+
 ## 3. Instruction Latency and Throughput
 | Case | Min cycles | Median cycles | Strict SASS | SASS evidence | SASS manifest |
 |---|---:|---:|---|---|---|
@@ -86,19 +99,19 @@
 | global_pointer_chase_16kb_stride512b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_16kb_stride512b |
 | global_pointer_chase_16kb_stride1024b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_16kb_stride1024b |
 | global_pointer_chase_16kb_stride4096b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_16kb_stride4096b |
-| global_pointer_chase_256kb_stride32b | 189666.0 | 247693.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride32b |
-| global_pointer_chase_256kb_stride64b | 230590.0 | 261511.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride64b |
-| global_pointer_chase_256kb_stride128b | 191639.0 | 224346.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride128b |
+| global_pointer_chase_256kb_stride32b | 191082.0 | 249532.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride32b |
+| global_pointer_chase_256kb_stride64b | 221243.0 | 261487.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride64b |
+| global_pointer_chase_256kb_stride128b | 191615.0 | 224321.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride128b |
 | global_pointer_chase_256kb_stride256b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride256b |
 | global_pointer_chase_256kb_stride512b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride512b |
 | global_pointer_chase_256kb_stride1024b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride1024b |
 | global_pointer_chase_256kb_stride4096b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_256kb_stride4096b |
-| global_pointer_chase_4096kb_stride32b | 260243.0 | 260317.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride32b |
-| global_pointer_chase_4096kb_stride64b | 261481.0 | 261511.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride64b |
-| global_pointer_chase_4096kb_stride128b | 263970.0 | 264002.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride128b |
-| global_pointer_chase_4096kb_stride256b | 263846.0 | 263878.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride256b |
-| global_pointer_chase_4096kb_stride512b | 264000.0 | 264032.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride512b |
-| global_pointer_chase_4096kb_stride1024b | 263858.0 | 263903.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride1024b |
+| global_pointer_chase_4096kb_stride32b | 260245.0 | 260310.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride32b |
+| global_pointer_chase_4096kb_stride64b | 261484.0 | 261513.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride64b |
+| global_pointer_chase_4096kb_stride128b | 263628.0 | 263658.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride128b |
+| global_pointer_chase_4096kb_stride256b | 263847.0 | 263877.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride256b |
+| global_pointer_chase_4096kb_stride512b | 263788.0 | 263816.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride512b |
+| global_pointer_chase_4096kb_stride1024b | 263978.0 | 264009.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride1024b |
 | global_pointer_chase_4096kb_stride4096b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 64/64; helpers 63 inst / 19 opcodes; reuse flags present | sass_manifest.json#global_pointer_chase_4096kb_stride4096b |
 | tensorcore_wmma_fp16_probe | 2.0 | 2.0 | False | HMMA present (2); static 2; dynamic payload 1; strict count mismatch; control words 112/112; helpers 110 inst / 21 opcodes | sass_manifest.json#tensorcore_wmma_fp16_probe |
 | tensorcore_wmma_bf16_probe | 2.0 | 2.0 | False | HMMA present (2); static 2; dynamic payload 1; strict count mismatch; control words 112/112; helpers 110 inst / 21 opcodes | sass_manifest.json#tensorcore_wmma_bf16_probe |
@@ -370,13 +383,13 @@
 | active_warp_iadd3_w32 | 16649.0 | 16665.0 | False | IADD3 present (18); static 18; dynamic payload 1024; strict count mismatch; control words 72/72; helpers 54 inst / 17 opcodes; reuse flags present | sass_manifest.json#active_warp_iadd3_w32 |
 | active_warp_iadd3_w48 | 12471.0 | 12490.0 | False | IADD3 present (18); static 18; dynamic payload 1024; strict count mismatch; control words 72/72; helpers 54 inst / 17 opcodes; reuse flags present | sass_manifest.json#active_warp_iadd3_w48 |
 | active_warp_iadd3_w64 | 16649.0 | 16665.0 | False | IADD3 present (18); static 18; dynamic payload 1024; strict count mismatch; control words 72/72; helpers 54 inst / 17 opcodes; reuse flags present | sass_manifest.json#active_warp_iadd3_w64 |
-| cp_async_latency_16b | 285523.0 | 286207.5 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch; control words 416/416; helpers 387 inst / 26 opcodes | sass_manifest.json#cp_async_latency_16b |
-| cp_async_throughput_16b_x16 | 23445.0 | 23456.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch; control words 824/824; helpers 584 inst / 28 opcodes | sass_manifest.json#cp_async_throughput_16b_x16 |
-| cp_async_inflight_depth_1 | 284114.0 | 284865.5 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch; control words 416/416; helpers 387 inst / 26 opcodes | sass_manifest.json#cp_async_inflight_depth_1 |
-| cp_async_inflight_depth_2 | 143145.0 | 143499.0 | False | LDGSTS present (30); static 30; dynamic payload 1024; strict count mismatch; control words 312/312; helpers 282 inst / 28 opcodes | sass_manifest.json#cp_async_inflight_depth_2 |
-| cp_async_inflight_depth_4 | 73708.0 | 73736.0 | False | LDGSTS present (60); static 60; dynamic payload 1024; strict count mismatch; control words 392/392; helpers 332 inst / 28 opcodes | sass_manifest.json#cp_async_inflight_depth_4 |
-| cp_async_inflight_depth_8 | 39953.0 | 40048.5 | False | LDGSTS present (120); static 120; dynamic payload 1024; strict count mismatch; control words 528/528; helpers 408 inst / 29 opcodes | sass_manifest.json#cp_async_inflight_depth_8 |
-| cp_async_inflight_depth_16 | 23194.0 | 23242.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch; control words 824/824; helpers 584 inst / 28 opcodes | sass_manifest.json#cp_async_inflight_depth_16 |
+| cp_async_latency_16b | 285527.0 | 286216.5 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch; control words 416/416; helpers 387 inst / 26 opcodes | sass_manifest.json#cp_async_latency_16b |
+| cp_async_throughput_16b_x16 | 23446.0 | 23458.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch; control words 824/824; helpers 584 inst / 28 opcodes | sass_manifest.json#cp_async_throughput_16b_x16 |
+| cp_async_inflight_depth_1 | 284110.0 | 284861.0 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch; control words 416/416; helpers 387 inst / 26 opcodes | sass_manifest.json#cp_async_inflight_depth_1 |
+| cp_async_inflight_depth_2 | 143157.0 | 143507.0 | False | LDGSTS present (30); static 30; dynamic payload 1024; strict count mismatch; control words 312/312; helpers 282 inst / 28 opcodes | sass_manifest.json#cp_async_inflight_depth_2 |
+| cp_async_inflight_depth_4 | 73778.0 | 73940.5 | False | LDGSTS present (60); static 60; dynamic payload 1024; strict count mismatch; control words 392/392; helpers 332 inst / 28 opcodes | sass_manifest.json#cp_async_inflight_depth_4 |
+| cp_async_inflight_depth_8 | 40077.0 | 40086.5 | False | LDGSTS present (120); static 120; dynamic payload 1024; strict count mismatch; control words 528/528; helpers 408 inst / 29 opcodes | sass_manifest.json#cp_async_inflight_depth_8 |
+| cp_async_inflight_depth_16 | 23225.0 | 23270.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch; control words 824/824; helpers 584 inst / 28 opcodes | sass_manifest.json#cp_async_inflight_depth_16 |
 | mbarrier_init_arrive_latency | 40332.0 | 40332.0 | False | SYNCS present (58); static 58; dynamic payload 1024; strict count mismatch; control words 208/208; helpers 150 inst / 25 opcodes; reuse flags present | sass_manifest.json#mbarrier_init_arrive_latency |
 | dsmem_remote_shared_load_latency | 16754.0 | 16754.0 | False | LD present (29); static 29; dynamic payload 1024; strict count mismatch; control words 160/160; helpers 131 inst / 29 opcodes; reuse flags present | sass_manifest.json#dsmem_remote_shared_load_latency |
 | tma_1d_global_to_shared_bandwidth | 358612.0 | 358612.0 | False | UTMALDG present (1); static 1; dynamic payload 1024; strict count mismatch; control words 160/160; helpers 159 inst / 46 opcodes; reuse flags present | sass_manifest.json#tma_1d_global_to_shared_bandwidth |
@@ -476,11 +489,11 @@
 - 1 tensorcore feature-status row recorded.
 - FP8 official platform support is noted separately from the bounded WMMA C++ API probe status.
 - CUTLASS profiler status recorded: measured.
-- CUTLASS Blackwell FP8 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 22.8261 TFLOP/s, SASS UTCQMMA count 2.
-- CUTLASS Blackwell NVFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 11.2674 TFLOP/s, SASS UTCOMMA count 8.
-- CUTLASS Blackwell MXFP8/MXFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 3.17306 TFLOP/s, SASS UTCQMMA count 16.
-- CUTLASS Blackwell NVFP4 Sparse measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 13.0177 TFLOP/s, SASS UTCOMMA count 2.
-- CUTLASS-derived Blackwell MXFP8/MXFP6 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 2.66932 TFLOP/s, SASS UTCQMMA count 16.
+- CUTLASS Blackwell FP8 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 23.6365 TFLOP/s, SASS UTCQMMA count 2.
+- CUTLASS Blackwell NVFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 12.4534 TFLOP/s, SASS UTCOMMA count 8.
+- CUTLASS Blackwell MXFP8/MXFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 3.33915 TFLOP/s, SASS UTCQMMA count 16.
+- CUTLASS Blackwell NVFP4 Sparse measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 12.9694 TFLOP/s, SASS UTCOMMA count 2.
+- CUTLASS-derived Blackwell MXFP8/MXFP6 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 2.6847 TFLOP/s, SASS UTCQMMA count 16.
 - Tensorcore artifact outputs generated from bounded probe rows:
   - `tensorcore_feature_matrix.md`
   - `tensorcore_latency_throughput.csv`
@@ -514,7 +527,7 @@
 - 24 power rail aggregation rows recorded.
 - power workload classes: 6.
 - empirical power model status: fit.
-- empirical coefficients: P_idle=198.5 mW, alpha=12.920423497267759 mW/active-SM.
+- empirical coefficients: P_idle=397.0 mW, alpha=15.728142076502731 mW/active-SM.
 - thermal guard events: 12; invalid phases: 0.
 - thermal guard summary: enforced=True, run_valid=True, stopped_early=False.
 - This is a bounded empirical power-model slice; coefficients are empirical and not hardware truth.

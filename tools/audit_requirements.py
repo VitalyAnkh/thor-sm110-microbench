@@ -171,6 +171,8 @@ def audit_repository(root=ROOT):
     cuda_samples_device_query = manifest.get("cuda_samples_device_query", {})
     unsupported = manifest.get("unsupported_features", [])
     arch_probes = manifest.get("arch_probes", {})
+    compile_artifacts = manifest.get("compile_artifacts", {})
+    compile_artifact_rows = manifest.get("compile_artifact_rows", [])
     async_artifacts = manifest.get("async_tma_cluster", {})
     async_feature_probes = manifest.get("async_tma_cluster_probes", [])
     async_mbarrier_cluster_raw_rows = manifest.get("async_mbarrier_cluster_rows", [])
@@ -223,6 +225,14 @@ def audit_repository(root=ROOT):
     issue_warp_rows = [row for row in issue_rows if row.get("method") == "active_warp_sweep"]
     issue_has_core = bool(
         issue_rows or issue_artifacts or suite_status.get("issue_pipeline") == "implemented_slice"
+    )
+    complete_compile_artifact_rows = [row for row in compile_artifact_rows if row.get("complete")]
+    compile_artifact_targets = int(compile_artifacts.get("targets") or len(compile_artifact_rows) or 0)
+    complete_compile_artifact_targets = int(
+        compile_artifacts.get("complete_targets") or len(complete_compile_artifact_rows) or 0
+    )
+    compile_artifacts_complete = (
+        compile_artifact_targets > 0 and complete_compile_artifact_targets == compile_artifact_targets
     )
     issue_evidence = []
     if issue_rows:
@@ -1021,9 +1031,18 @@ def audit_repository(root=ROOT):
         item(
             "cmake_codegen",
             "Explicit CUDA architecture probing and build artifact retention",
-            "partial"
-            if arch_probes.get("sm_110", {}).get("supported") and arch_probes.get("sm_110a", {}).get("supported")
-            else "missing",
+            (
+                "complete"
+                if arch_probes.get("sm_110", {}).get("supported")
+                and arch_probes.get("sm_110a", {}).get("supported")
+                and "compute_110" in arch_probes
+                and "compute_110a" in arch_probes
+                and compile_artifacts_complete
+                else "partial"
+                if arch_probes.get("sm_110", {}).get("supported")
+                and arch_probes.get("sm_110a", {}).get("supported")
+                else "missing"
+            ),
             evidence=[
                 "sm_110 and sm_110a probes are recorded in manifests",
             ]
@@ -1032,13 +1051,24 @@ def audit_repository(root=ROOT):
                 if "compute_110" in arch_probes and "compute_110a" in arch_probes
                 else []
             )
-            + ["CMake uses --keep-dir build/keep/<target>"],
+            + ["CMake uses --keep-dir build/keep/<target>"]
+            + (
+                [
+                    f"{complete_compile_artifact_targets}/{compile_artifact_targets} complete compile artifact targets recorded"
+                ]
+                if compile_artifact_targets
+                else []
+            ),
             gaps=(
                 []
                 if "compute_110" in arch_probes and "compute_110a" in arch_probes
                 else ["compute_110 and compute_110a compile-only probes are not separately recorded"]
             )
-            + ["compile artifact retention is smoke-target scoped, not every planned case"],
+            + (
+                []
+                if compile_artifacts_complete
+                else ["compile artifact retention is smoke-target scoped, not every planned case"]
+            ),
         ),
         item(
             "timing_statistics",
