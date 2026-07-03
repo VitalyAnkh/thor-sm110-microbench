@@ -2,7 +2,6 @@
 import argparse
 import html
 import json
-import shutil
 from pathlib import Path
 
 
@@ -1020,11 +1019,9 @@ def write_web_report(input_dir, web_dir, report_markdown, params):
     (assets_dir / "style.css").write_text(_web_css())
     (assets_dir / "suite_status.svg").write_text(_suite_status_svg(manifest.get("suite_scaffold", [])))
 
-    manifest_path = input_dir / "manifest.json"
-    if manifest_path.exists():
-        shutil.copyfile(manifest_path, web_dir / "manifest.json")
-    else:
-        (web_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    (web_dir / "manifest.json").write_text(
+        json.dumps(manifest, separators=(",", ":"), sort_keys=True) + "\n"
+    )
 
     (web_dir / "README.md").write_text(
         "# Thor SM_110 Web Report\n\n"

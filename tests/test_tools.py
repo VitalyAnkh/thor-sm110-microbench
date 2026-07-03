@@ -3454,6 +3454,25 @@ class ReportTests(unittest.TestCase):
             self.assertFalse(report_path.read_bytes().endswith(b"\n\n"))
             self.assertFalse((web_dir / "thor_sm110_report.md").read_bytes().endswith(b"\n\n"))
 
+    def test_write_web_report_compacts_published_manifest_json(self):
+        mod = load_module("tools/make_report.py", "make_report_web_compact_manifest")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            manifest = self.sample_manifest()
+            manifest["sass"] = [{"target": "instruction_latency", "sass": "IADD3\\n" * 100}]
+            (root / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+            report, params = mod.build_report(root)
+            web_dir = root / "docs"
+
+            mod.write_web_report(root, web_dir, report, params)
+
+            published = (web_dir / "manifest.json").read_text()
+            copied_manifest = json.loads(published)
+            self.assertEqual(copied_manifest["benchmarks"][0]["case"], "iadd3_dep_chain")
+            self.assertIn("sass", copied_manifest)
+            self.assertNotIn('\n  "benchmarks"', published)
+            self.assertLess(len(published), len((root / "manifest.json").read_text()))
+
 
 class RequirementAuditTests(unittest.TestCase):
     def test_latest_manifest_prefers_newest_run_not_hardcoded_scaffold(self):
