@@ -1,0 +1,320 @@
+{
+  "completion": {
+    "achieved": false,
+    "reason": "Scaffold, smoke evidence, SASS/web reports, latency/issue/async slices, and workload GEMM/attention slice are present, but most full research suites remain partial."
+  },
+  "created_at": "2026-07-03T06:34:40+00:00",
+  "items": [
+    {
+      "evidence": [
+        "45 scaffold paths present"
+      ],
+      "gaps": [],
+      "id": "repo_scaffold",
+      "next_steps": [],
+      "status": "complete",
+      "title": "Requested repository structure exists"
+    },
+    {
+      "evidence": [
+        "Dockerfile and Jetson runtime runner scripts are present"
+      ],
+      "gaps": [],
+      "id": "docker_environment",
+      "next_steps": [],
+      "status": "complete",
+      "title": "Docker and NVIDIA runtime organization"
+    },
+    {
+      "evidence": [
+        "host_prepare_perf_mode.sh records state and avoids automatic reboot"
+      ],
+      "gaps": [],
+      "id": "host_perf_safety",
+      "next_steps": [],
+      "status": "complete",
+      "title": "Host performance-mode scripts and safety gates"
+    },
+    {
+      "evidence": [
+        "data/raw/phase39_all_devicequery_20260703_141926/manifest.json reports device NVIDIA Thor",
+        "toolchain.json captured nvcc/ptxas/cuobjdump/nvdisasm/nvidia-smi",
+        "ldd captured for 5 key binaries",
+        "CUDA samples deviceQuery raw stdout captured (cuda_samples_deviceQuery_stdout.txt)"
+      ],
+      "gaps": [],
+      "id": "device_query_environment",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Device query and environment capture"
+    },
+    {
+      "evidence": [
+        "sm_110 and sm_110a probes are recorded in manifests",
+        "compute_110 and compute_110a compile-only probes are recorded in manifests",
+        "CMake uses --keep-dir build/keep/<target>"
+      ],
+      "gaps": [
+        "compile artifact retention is smoke-target scoped, not every planned case"
+      ],
+      "id": "cmake_codegen",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Explicit CUDA architecture probing and build artifact retention"
+    },
+    {
+      "evidence": [
+        "326 benchmark summary rows in data/raw/phase39_all_devicequery_20260703_141926/manifest.json",
+        "summaries include min, median, p05/p95, stdev, and outlier_count"
+      ],
+      "gaps": [
+        "Only smoke cases are measured; full generated case matrix is pending",
+        "Thermal throttling invalidation is documented but not enforced in runner logic"
+      ],
+      "id": "timing_statistics",
+      "next_steps": [],
+      "status": "partial",
+      "title": "clock64 timing, raw cycles, and non-mean summaries"
+    },
+    {
+      "evidence": [
+        "326 rows have opcode evidence",
+        "1 rows have strict SASS count matches",
+        "data/processed/sass_manifest.json exists"
+      ],
+      "gaps": [
+        "Looped smoke payloads do not strict-match most expected instruction counts",
+        "Control-code/scheduling fields are not parsed from disassembler output",
+        "Unexpected helper instruction filtering is limited"
+      ],
+      "id": "sass_validation",
+      "next_steps": [],
+      "status": "partial",
+      "title": "SASS extraction and strict validation linkage"
+    },
+    {
+      "evidence": [
+        "33 dependent-chain latency rows exist",
+        "235 BRA/DADD/DFMA/DMUL/F2FP/FADD/FFMA/FLO/FMUL/IADD3/IDP/IMAD/ISETP/LDGSTS/LOP3/MATCH/MUFU/POPC/PRMT/REDUX/S2UR/SEL/SHF/SHFL/VOTE ILP throughput rows exist",
+        "40 instruction compile probe rows recorded",
+        "46 instruction matrix status rows recorded",
+        "40 instruction status rows are measured",
+        "0 instruction status rows are compile-supported only",
+        "6 instruction status rows are runtime-supported only",
+        "0 instruction status rows are unsupported by compile probe"
+      ],
+      "gaps": [
+        "Compile/runtime probe coverage now exists for every instruction status row",
+        "Residual runtime-supported-only forms currently lack observed native SASS opcode evidence or lower through helper/software paths: INT32_DIV, INT64_DIV, P2R, FP4_CONVERT, FP6_CONVERT, MX_CONVERT"
+      ],
+      "id": "full_latency_throughput",
+      "next_steps": [
+        "Keep residual latency rows as support evidence until a native opcode or architecture-specific measurement method is available",
+        "Avoid promoting software-lowered helper sequences as measured latency/throughput kernels"
+      ],
+      "status": "partial",
+      "title": "Instruction latency and throughput matrix"
+    },
+    {
+      "evidence": [
+        "14 issue-pipeline summary rows recorded",
+        "3 single-pipeline saturation rows recorded",
+        "2 co-issue matrix rows recorded",
+        "9 active-warp sweep rows recorded",
+        "pipeline_coissue_matrix.csv generated",
+        "warp_scheduler_sweep.csv generated",
+        "subcore_model.md generated"
+      ],
+      "gaps": [],
+      "id": "issue_pipeline_scheduler",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Issue pipeline, co-issue, and scheduler/subcore model"
+    },
+    {
+      "evidence": [
+        "27 global pointer-chase sweep rows",
+        "6 shared bank-conflict stride rows",
+        "300 global bandwidth raw rows",
+        "400 cache-operator raw rows",
+        "500 UVM/full-coherence access rows",
+        "3 PMU/perf probe rows (supported)",
+        "19 safe-capacity probe rows (measured, skipped_safety_cap)",
+        "memory_hierarchy.csv generated",
+        "shared_bank_conflicts.csv generated",
+        "bandwidth_sweep.csv generated",
+        "cache_operator_sweep.csv generated",
+        "uvm_coherence_sweep.csv generated",
+        "memory_pmu_perf.csv generated",
+        "memory_capacity_sweep.csv generated"
+      ],
+      "gaps": [],
+      "id": "memory_hierarchy",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Global/L2/DRAM and shared/L1 hierarchy sweeps"
+    },
+    {
+      "evidence": [
+        "6 async feature compile/runtime probe rows recorded",
+        "6 async features compile/runtime-supported",
+        "5 async features runtime-supported",
+        "0 async features unsupported or unavailable",
+        "7 async copy measured rows recorded",
+        "1 mbarrier measured row recorded",
+        "100 cluster launch overhead rows recorded",
+        "1 DSMEM remote access row recorded",
+        "1 TMA bandwidth row recorded",
+        "async_tma_cluster feature matrix generated",
+        "async_tma_cluster raw probe JSON generated",
+        "async_copy_sweep.csv generated",
+        "async_mbarrier_cluster.csv generated",
+        "async_dsmem_remote.csv generated",
+        "async_tma_bandwidth.csv generated"
+      ],
+      "gaps": [],
+      "id": "async_tma_cluster",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Async copy, TMA, cluster, and DSMEM probes"
+    },
+    {
+      "evidence": [
+        "1 FP16 WMMA tensorcore row recorded",
+        "1 BF16 WMMA tensorcore row recorded",
+        "1 TF32 WMMA tensorcore row recorded",
+        "1 INT8 WMMA tensorcore row recorded",
+        "FP8 WMMA status row recorded (api_unavailable)",
+        "FP8 official platform support noted; current status is scoped to the WMMA API path",
+        "Tensorcore rows have expected SASS opcode evidence",
+        "tensorcore feature matrix generated",
+        "tensorcore latency/throughput artifact generated",
+        "cutlass_profiler_best.csv generated with bounded-slice status",
+        "CUTLASS profiler status recorded (measured)",
+        "1 FP8 CUTLASS Blackwell TCGen05 tensorcore row recorded",
+        "FP8 CUTLASS Blackwell SASS opcode evidence recorded (UTCQMMA)",
+        "1 FP4 CUTLASS Blackwell TCGen05 tensorcore row recorded",
+        "FP4 CUTLASS Blackwell SASS opcode evidence recorded (UTCOMMA)",
+        "1 MX CUTLASS Blackwell TCGen05 tensorcore row recorded",
+        "MX CUTLASS Blackwell SASS opcode evidence recorded (UTCQMMA)",
+        "1 sparse CUTLASS Blackwell TCGen05 tensorcore row recorded",
+        "sparse CUTLASS Blackwell SASS opcode evidence recorded (UTCOMMA)",
+        "1 FP6 CUTLASS-derived Blackwell TCGen05 tensorcore row recorded",
+        "FP6 CUTLASS-derived Blackwell SASS opcode evidence recorded (UTCQMMA)"
+      ],
+      "gaps": [],
+      "id": "tensorcore_low_precision",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Tensor core and low-precision coverage"
+    },
+    {
+      "evidence": [
+        "12 power phase rows recorded",
+        "idle_baseline window recorded",
+        "load_probe window recorded",
+        "cooldown window recorded",
+        "power_model.csv generated",
+        "thermal guard log generated",
+        "12 thermal guard events recorded, 0 invalid",
+        "300 active-SM scaling rows recorded across 3 active-SM counts",
+        "600 workload-class power rows recorded across 6 classes",
+        "power_active_sm_scaling.csv generated",
+        "power_workload_classes.csv generated",
+        "power_rail_aggregation.csv generated",
+        "24 rail aggregation rows recorded, 24 measured",
+        "power_empirical_model.json generated",
+        "empirical power model fit from 10 rows"
+      ],
+      "gaps": [],
+      "id": "power_thermal_model",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Power, thermal, and frequency model"
+    },
+    {
+      "evidence": [
+        "1100 workload rows recorded",
+        "500 cuBLAS GEMM baseline rows recorded",
+        "400 attention component rows recorded",
+        "GEMM precision/shape sweep covers 4 precisions and 2 shapes",
+        "200 full attention kernel rows recorded",
+        "Full attention kernel sweep covers 2 sequence/head shapes",
+        "cuBLAS GEMM baseline artifact generated",
+        "attention component breakdown artifact generated",
+        "full attention kernel artifact generated",
+        "workload raw JSONL artifact declared"
+      ],
+      "gaps": [],
+      "id": "workload_gemm_attention",
+      "next_steps": [],
+      "status": "partial",
+      "title": "Application-level GEMM and attention component microbenchmarks"
+    },
+    {
+      "evidence": [
+        "reports/ and docs/ artifacts are generated from the latest scaffold manifest"
+      ],
+      "gaps": [],
+      "id": "report_generation",
+      "next_steps": [],
+      "status": "complete",
+      "title": "Markdown, JSON parameter, and static web reports"
+    },
+    {
+      "evidence": [
+        "run_all supports quick, latency, issue_pipeline, async_copy_tma_cluster, workload_gemm_attention, memory, tensorcore, power, all, sm_110, sm_110a, reps, output"
+      ],
+      "gaps": [
+        "Full power modeling, broader tensorcore/CUTLASS, memory, async, and workload sweeps remain partial beyond bounded slices"
+      ],
+      "id": "run_entrypoints",
+      "next_steps": [],
+      "status": "partial",
+      "title": "run_all entrypoints for requested suites and options"
+    },
+    {
+      "evidence": [
+        "README covers Docker, performance mode, quick/full suites, restore, report, risks, and interpretation"
+      ],
+      "gaps": [],
+      "id": "readme_quality_gates",
+      "next_steps": [],
+      "status": "complete",
+      "title": "README usage, risks, and data-interpretation gates"
+    },
+    {
+      "evidence": [
+        "No unsafe SASS patching experiments are present or enabled"
+      ],
+      "gaps": [
+        "If unsafe experiments are added later, require explicit opt-in, timeout, small inputs, and correctness checks"
+      ],
+      "id": "unsafe_experiment_quarantine",
+      "next_steps": [],
+      "status": "complete",
+      "title": "Unsafe SASS/control-code experiment quarantine"
+    }
+  ],
+  "latest_manifest": "data/raw/phase39_all_devicequery_20260703_141926/manifest.json",
+  "next_measured_suite": {
+    "first_slice": "Revisit residual division, P2R, FP4/FP6, and MX rows only if a native opcode or architecture-specific timing method is found.",
+    "reason": "latency residual rows have runtime probe evidence but no observed native opcode evidence; revisit them only when a native opcode or architecture-specific timing method is found.",
+    "suite": "latency"
+  },
+  "objective": "/home/vitalyr/.codex/attachments/046505e2-845f-4fd2-8fcf-16fdd6ab9963/pasted-text-1.txt",
+  "safety_gates": [
+    "no_power_ocp_thermal_bypass",
+    "no_automatic_reboot",
+    "maxn_requires_explicit_user_request",
+    "unsafe_sass_requires_quarantine_and_explicit_opt_in",
+    "no_publish_without_confirmation"
+  ],
+  "summary": {
+    "complete": 6,
+    "deferred": 0,
+    "missing": 0,
+    "partial": 12,
+    "total": 18
+  }
+}

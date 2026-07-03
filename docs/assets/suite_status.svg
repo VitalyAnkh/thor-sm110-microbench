@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="310" role="img" aria-label="Suite implementation status">
+<rect width="100%" height="100%" fill="#f8fafc"/>
+<text x="20" y="26" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#17202a">Suite implementation status</text>
+<circle cx="28" cy="43" r="7" fill="#1f9d55"/>
+<text x="46" y="48" font-family="Arial, sans-serif" font-size="13" fill="#17202a">quick</text>
+<text x="290" y="48" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_smoke</text>
+<circle cx="28" cy="77" r="7" fill="#0f7490"/>
+<text x="46" y="82" font-family="Arial, sans-serif" font-size="13" fill="#17202a">latency</text>
+<text x="290" y="82" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_slice</text>
+<circle cx="28" cy="111" r="7" fill="#0f7490"/>
+<text x="46" y="116" font-family="Arial, sans-serif" font-size="13" fill="#17202a">issue_pipeline</text>
+<text x="290" y="116" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_slice</text>
+<circle cx="28" cy="145" r="7" fill="#0f7490"/>
+<text x="46" y="150" font-family="Arial, sans-serif" font-size="13" fill="#17202a">memory</text>
+<text x="290" y="150" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_slice</text>
+<circle cx="28" cy="179" r="7" fill="#0f7490"/>
+<text x="46" y="184" font-family="Arial, sans-serif" font-size="13" fill="#17202a">async_copy_tma_cluster</text>
+<text x="290" y="184" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_slice</text>
+<circle cx="28" cy="213" r="7" fill="#0f7490"/>
+<text x="46" y="218" font-family="Arial, sans-serif" font-size="13" fill="#17202a">tensorcore</text>
+<text x="290" y="218" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_slice</text>
+<circle cx="28" cy="247" r="7" fill="#0f7490"/>
+<text x="46" y="252" font-family="Arial, sans-serif" font-size="13" fill="#17202a">power</text>
+<text x="290" y="252" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_probe_slice</text>
+<circle cx="28" cy="281" r="7" fill="#0f7490"/>
+<text x="46" y="286" font-family="Arial, sans-serif" font-size="13" fill="#17202a">workload_gemm_attention</text>
+<text x="290" y="286" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">implemented_slice</text>
+</svg>

@@ -1,0 +1,19 @@
+# Python/test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local build products
+build/
+
+# Per-run raw evidence is large and stays local by default.
+# Publish regenerated summaries under docs/ and reports/ instead.
+data/raw/*
+!data/raw/README.md
+
+# Local virtual environments
+.venv/
+venv/
+
+# Local/editor noise
+.DS_Store
