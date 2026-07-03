@@ -1223,7 +1223,7 @@ def write_audit(root, json_path, markdown_path):
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(audit, indent=2, sort_keys=True) + "\n")
-    markdown_path.write_text(markdown_report(audit) + "\n")
+    markdown_path.write_text(markdown_report(audit).rstrip() + "\n")
     return audit
 
 

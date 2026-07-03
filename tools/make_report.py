@@ -270,6 +270,335 @@ def _web_instruction_status_rows(rows):
     return "\n".join(body)
 
 
+def _fmt(value, default="未记录"):
+    if value is None or value == "":
+        return default
+    return str(value)
+
+
+def _fmt_int(value, default="未记录"):
+    try:
+        return f"{int(float(value)):,}"
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_float(value, digits=2, default="未记录"):
+    try:
+        return f"{float(value):.{digits}f}"
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_bytes(value):
+    try:
+        size = float(value)
+    except (TypeError, ValueError):
+        return "未记录"
+    units = ["B", "KiB", "MiB", "GiB", "TiB"]
+    for unit in units:
+        if size < 1024 or unit == units[-1]:
+            return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
+        size /= 1024
+    return "未记录"
+
+
+def _median(values):
+    numeric = []
+    for value in values:
+        try:
+            numeric.append(float(value))
+        except (TypeError, ValueError):
+            pass
+    if not numeric:
+        return None
+    numeric.sort()
+    mid = len(numeric) // 2
+    if len(numeric) % 2:
+        return numeric[mid]
+    return (numeric[mid - 1] + numeric[mid]) / 2.0
+
+
+def _unique_values(rows, key):
+    values = []
+    seen = set()
+    for row in rows:
+        value = row.get(key)
+        if value in (None, "") or value in seen:
+            continue
+        seen.add(value)
+        values.append(value)
+    return values
+
+
+def _paper_metric(label, value, note):
+    return (
+        '<article class="metric-card">'
+        f"<strong>{html.escape(str(value))}</strong>"
+        f"<span>{html.escape(label)}</span>"
+        f"<p>{html.escape(note)}</p>"
+        "</article>"
+    )
+
+
+def _paper_status_list(rows, limit=14):
+    if not rows:
+        return "<li>未记录 instruction status matrix。</li>"
+    items = []
+    for row in rows[:limit]:
+        items.append(
+            "<li><strong>{}</strong>：{}，latency={}，throughput={}。</li>".format(
+                html.escape(str(row.get("instruction", "unknown"))),
+                html.escape(str(row.get("status", "unknown"))),
+                html.escape(str(row.get("latency_status", "unknown"))),
+                html.escape(str(row.get("throughput_status", "unknown"))),
+            )
+        )
+    if len(rows) > limit:
+        items.append(f"<li>其余 {len(rows) - limit} 个指令族见 manifest 和参数 JSON。</li>")
+    return "\n".join(items)
+
+
+def _paper_cutlass_rows(rows):
+    if not rows:
+        return "<li>未记录 CUTLASS / TCGen05 行。</li>"
+    items = []
+    for row in rows:
+        label = _cutlass_blackwell_feature_label(row) or row.get("precision") or row.get("source", "cutlass")
+        throughput = row.get("throughput_tflops") or row.get("tflops") or row.get("gflops")
+        unit = "TFLOP/s" if row.get("throughput_tflops") else "GFLOP/s"
+        sass = row.get("sass_expected_opcode") or "未记录"
+        items.append(
+            "<li><strong>{}</strong>：arch={}，shape={}，throughput={} {}，SASS={}，source={}。</li>".format(
+                html.escape(str(label)),
+                html.escape(str(row.get("arch", "unknown"))),
+                html.escape(str(row.get("shape", "unknown"))),
+                html.escape(_fmt(throughput)),
+                unit,
+                html.escape(str(sass)),
+                html.escape(str(row.get("source", "unknown"))),
+            )
+        )
+    return "\n".join(items)
+
+
+def build_paper_html(input_dir, params):
+    manifest = load_manifest(input_dir)
+    device = manifest.get("device", {})
+    benchmarks = manifest.get("benchmarks", [])
+    status_rows = manifest.get("instruction_matrix_status", [])
+    memory_rows = manifest.get("memory_rows", [])
+    workload_rows = manifest.get("workload_gemm_attention_rows", [])
+    tensor_rows = manifest.get("tensorcore_feature_rows", [])
+    cutlass_rows = manifest.get("tensorcore_cutlass_rows", [])
+    async_rows = manifest.get("async_tma_rows", [])
+    dsmem_rows = manifest.get("async_dsmem_rows", [])
+    power_rows = manifest.get("power_model_rows", [])
+    power_model = manifest.get("power_empirical_model", {})
+    cuda_samples = manifest.get("cuda_samples_device_query", {})
+    scaffold = manifest.get("suite_scaffold", [])
+    measured_instr = [row for row in status_rows if row.get("status") == "measured"]
+    residual_instr = [
+        row
+        for row in status_rows
+        if row.get("status") == "runtime_supported"
+        and row.get("latency_status") != "measured"
+        and row.get("throughput_status") != "measured"
+    ]
+    opcode_present = sum(1 for row in benchmarks if row.get("sass_opcode_present") is True)
+    strict_count = sum(1 for row in benchmarks if row.get("valid_sass") is True)
+    mem_methods = _unique_values(memory_rows, "method")
+    workload_precisions = _unique_values(workload_rows, "precision")
+    tma_cycles = _median(row.get("cycles_per_operation") for row in async_rows)
+    dsmem_cycles = _median(row.get("cycles_per_operation") for row in dsmem_rows)
+    power_coeffs = power_model.get("coefficients", {})
+    title = "Jetson Thor SM_110 微架构综述"
+    subtitle = "基于本机 microbenchmark、SASS 和功耗日志的可审计长文版解读"
+    repo_url = "https://github.com/VitalyAnkh/thor-sm110-microbench"
+    pages_url = "https://vitalyankh.github.io/thor-sm110-microbench/"
+
+    metrics = "\n".join(
+        [
+            _paper_metric("设备", device.get("name", "unknown"), "来自本机 CUDA device query。"),
+            _paper_metric("Compute Capability", device.get("compute_capability", "unknown"), "以本机 deviceQuery 为准。"),
+            _paper_metric("SM 数", _fmt_int(device.get("multiProcessorCount")), "用于 active-SM 与吞吐归一化。"),
+            _paper_metric("L2 Cache", _fmt_bytes(device.get("l2CacheSize")), "CUDA runtime 属性。"),
+            _paper_metric("全局内存", _fmt_bytes(device.get("totalGlobalMem")), "CUDA runtime 属性。"),
+            _paper_metric("benchmark 行", _fmt_int(len(benchmarks)), "Phase 39 all-suite summary rows。"),
+            _paper_metric("opcode evidence", f"{opcode_present}/{len(benchmarks)}", "SASS 中出现预期 opcode 的行数。"),
+            _paper_metric("strict SASS", f"{strict_count}/{len(benchmarks)}", "静态指令数严格匹配动态 payload 的行数。"),
+        ]
+    )
+    suite_items = "\n".join(
+        f"<li><strong>{html.escape(str(row.get('suite', 'unknown')))}</strong>：{html.escape(str(row.get('status', 'unknown')))}</li>"
+        for row in scaffold
+    )
+    residual_items = (
+        "\n".join(
+            "<li><strong>{}</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li>".format(
+                html.escape(str(row.get("instruction", "unknown")))
+            )
+            for row in residual_instr
+        )
+        or "<li>当前 manifest 中没有残余 runtime-supported-only 指令行。</li>"
+    )
+    official_fp_note = (
+        "NVIDIA 官方 Jetson Thor 介绍把 Thor 放在 Blackwell 平台语境下，并列出 FP4、FP8、"
+        "Transformer Engine 等能力；本文只把这些作为平台能力背景，微基准结论仍以本仓库实测为准。"
+    )
+
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)}</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="paper-body">
+  <header class="paper-hero">
+    <nav class="paper-links" aria-label="页面导航">
+      <a href="index.html">数据报告</a>
+      <a href="manifest.json">Manifest</a>
+      <a href="thor_sm110_params.json">参数 JSON</a>
+      <a href="{repo_url}">GitHub</a>
+    </nav>
+    <p class="eyebrow">Jetson Thor / T5000 Blackwell GPU</p>
+    <h1>{html.escape(title)}</h1>
+    <p class="paper-subtitle">{html.escape(subtitle)}</p>
+  </header>
+
+  <main class="paper-main">
+    <section id="abstract" class="paper-section">
+      <h2>摘要</h2>
+      <p>本文是 <code>thor-sm110-microbench</code> 的中文论文式综述页，目标不是复述所有原始表格，而是把本机 Jetson Thor 上已经跑通的 microbenchmark、SASS 反汇编、CUDA API 返回值、CUTLASS/TCGen05 证据、功耗日志和发布工件组织成一篇可以连续阅读的微架构解读。</p>
+      <p>当前公开页面基于 Phase 39 all-suite：官方 CUDA samples <code>deviceQuery</code> 返回 <code>{html.escape(str(cuda_samples.get('stdout_artifact', 'unavailable')))}</code>，设备为 <strong>{html.escape(str(device.get('name', 'unknown')))}</strong>，compute capability 为 <strong>{html.escape(str(device.get('compute_capability', 'unknown')))}</strong>。所有“结论”都被分成实测、推测模型和待证三类，避免把 SM_120 或桌面 Blackwell 的结论直接迁移到 Thor。</p>
+      <div class="metric-grid">{metrics}</div>
+    </section>
+
+    <section id="toc" class="paper-section">
+      <h2>目录</h2>
+      <ol class="toc-list">
+        <li><a href="#evidence">证据边界与方法</a></li>
+        <li><a href="#platform">平台与 SM_110 基线</a></li>
+        <li><a href="#instructions">指令延迟与吞吐</a></li>
+        <li><a href="#pipeline">issue pipeline 与 warp scheduler</a></li>
+        <li><a href="#memory">存储层级</a></li>
+        <li><a href="#async">Async copy、TMA、Cluster 与 DSMEM</a></li>
+        <li><a href="#tensorcore">Tensor Core 与 TCGen05</a></li>
+        <li><a href="#workload">GEMM / Attention 工作负载含义</a></li>
+        <li><a href="#power">功耗、温度与经验模型</a></li>
+        <li><a href="#sm120">与 SM_120 方法学的关系</a></li>
+        <li><a href="#limits">局限与下一步</a></li>
+      </ol>
+    </section>
+
+    <section id="evidence" class="paper-section">
+      <h2>证据边界与方法</h2>
+      <p>本研究采用和公开 SM_120 microbenchmark 工作相近的方法：构造小内核、用 <code>clock64()</code> 计时、保留 raw JSONL、dump SASS，并把每个 case 的编译 flag、工具版本、运行参数和 SASS 验证结果写进 manifest。不同之处是：Thor 的结论只从本机证据推出，SM_120 只作为方法参考。</p>
+      <p>当前报告页不是“广告规格表”。例如 Tensor Core 的 FP8/FP4/MX 结论来自本地 CUTLASS Blackwell TCGen05 路径和 SASS opcode，而不是只因为官方材料提到平台支持 FP8。{html.escape(official_fp_note)}</p>
+      <ul class="claim-list">
+        <li><span class="claim measured">实测</span>：CUDA API、deviceQuery、benchmark raw rows、SASS、CUTLASS 输出或 tegrastats/hwmon 直接支持。</li>
+        <li><span class="claim inferred">推测模型</span>：例如功耗线性模型，只用于解释趋势，不当作硬件真相。</li>
+        <li><span class="claim pending">待证</span>：runtime probe 存在但没有 clean native opcode 或可防御计时路径的项目。</li>
+      </ul>
+    </section>
+
+    <section id="platform" class="paper-section">
+      <h2>平台与 SM_110 基线</h2>
+      <p>本机 CUDA runtime 报告 {html.escape(str(device.get('multiProcessorCount', 'unknown')))} 个 SM，warp size 为 {html.escape(str(device.get('warpSize', 'unknown')))}，L2 为 {html.escape(_fmt_bytes(device.get('l2CacheSize')))}，全局内存为 {html.escape(_fmt_bytes(device.get('totalGlobalMem')))}。<code>sm_110</code> 与 <code>sm_110a</code> 都通过显式 probe 管理，避免依赖 CMake 自动推断。</p>
+      <p>官方 CUDA samples deviceQuery 已纳入工具链捕获，stdout 原文保存在本地 raw run 中，报告级摘要则随 <code>docs/manifest.json</code> 发布。这个步骤用来校验本仓库自己的 device query，不替代后续 microbenchmark。</p>
+      <ul>{suite_items or '<li>未记录 suite scaffold。</li>'}</ul>
+    </section>
+
+    <section id="instructions" class="paper-section">
+      <h2>指令延迟与吞吐</h2>
+      <p>指令矩阵覆盖整数、FP32/FP64、SFU/MUFU、warp collective、conversion/pack 等 {html.escape(str(len(status_rows)))} 个状态行，其中 {html.escape(str(len(measured_instr)))} 个已经有 measured 状态。多数 looped kernel 的静态 SASS opcode 数不会等于动态 payload 数，因此报告把“opcode evidence”和“strict count match”拆开呈现。</p>
+      <div class="split-list">
+        <div>
+          <h3>已测代表项</h3>
+          <ul>{_paper_status_list(measured_instr)}</ul>
+        </div>
+        <div>
+          <h3>残余待证项</h3>
+          <ul>{residual_items}</ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline" class="paper-section">
+      <h2>issue pipeline 与 warp scheduler</h2>
+      <p>issue suite 当前是 bounded slice：包含 single-op saturation、IADD3/FFMA 与 IADD3/MUFU 交错 co-issue，以及 active warp sweep。报告只把 <code>subcore_model.md</code> 中的解释写成 observed/inferred，不直接照搬 SM_120 的 sub-core 映射。</p>
+      <p>这个章节的核心价值不是给出最终 scheduler 拆分，而是把可复现实验路径放进仓库：同一 loop 中比较 A、B、A+B 的 cycles，结合 active warp knee 观察资源冲突或 co-issue 迹象。</p>
+    </section>
+
+    <section id="memory" class="paper-section">
+      <h2>存储层级</h2>
+      <p>memory suite 记录了 {html.escape(str(len(memory_rows)))} 行 raw memory evidence，方法类型包括 {html.escape(', '.join(map(str, mem_methods)) or '未记录')}。覆盖 global pointer chase、shared stride、bandwidth、cache operator、UVM/coherence、PMU/perf 可用性和 conservative capacity touch。</p>
+      <p>当前 published 页面保留 summary 级证据；完整 raw run 保留在本机 <code>data/raw/</code>。这避免把 16G 本地运行树推到 GitHub，同时仍能用 <code>scripts/run_all.py --suite memory</code> 重建。</p>
+    </section>
+
+    <section id="async" class="paper-section">
+      <h2>Async copy、TMA、Cluster 与 DSMEM</h2>
+      <p>async/TMA/cluster suite 从 compile/runtime probe 扩展到 measured slice：<code>cp.async</code>、mbarrier、cluster launch、DSMEM remote access 和 TMA bandwidth 都有 bounded evidence。</p>
+      <ul>
+        <li>TMA 1D global-to-shared：中位 cycles/operation 约 {html.escape(_fmt_float(tma_cycles, 2))}，SASS 证据为 <code>UTMALDG</code>。</li>
+        <li>DSMEM remote shared load：中位 cycles/operation 约 {html.escape(_fmt_float(dsmem_cycles, 2))}，当前 SASS 路径记录为 mapped remote load 的 <code>LD</code> evidence。</li>
+      </ul>
+    </section>
+
+    <section id="tensorcore" class="paper-section">
+      <h2>Tensor Core 与 TCGen05</h2>
+      <p>Thor 的 Blackwell Tensor Core 路径不能只用 WMMA API 判断。WMMA probe 给出 FP16/BF16/TF32/INT8 兼容性；FP8、NVFP4、MX/block-scale、sparse 和 FP6 则通过 CUTLASS Blackwell / TCGen05 例程或本地派生 probe 记录。</p>
+      <p>TCGen05 相关行数：WMMA/feature rows {html.escape(str(len(tensor_rows)))}，CUTLASS rows {html.escape(str(len(cutlass_rows)))}。</p>
+      <ul>{_paper_cutlass_rows(cutlass_rows)}</ul>
+    </section>
+
+    <section id="workload" class="paper-section">
+      <h2>GEMM / Attention 工作负载含义</h2>
+      <p>workload suite 记录 {html.escape(str(len(workload_rows)))} 行，precision 覆盖 {html.escape(', '.join(map(str, workload_precisions)) or '未记录')}。GEMM 行来自 cuBLAS/CUTLASS bounded runs；attention 行包括 QK、softmax max/reduce、exp2/sum、PV 组件和一个自包含 full attention kernel。</p>
+      <p>这些行适合解释微架构现象如何影响 GEMM/attention 组件，但不是 FlashAttention、Triton 或 vLLM 的完整生态 benchmark。若上游库不支持 <code>sm_110</code>，应记录为 ecosystem limitation，而不是不可解释地 patch。</p>
+    </section>
+
+    <section id="power" class="paper-section">
+      <h2>功耗、温度与经验模型</h2>
+      <p>power suite 记录 {html.escape(str(len(power_rows)))} 个 host-side phase，包含 idle/load/cooldown、active-SM scaling、六类 workload class 和 hwmon rail aggregation。经验模型状态为 <strong>{html.escape(str(power_model.get('status', 'unknown')))}</strong>，模型形式是 <code>{html.escape(str(power_model.get('model', 'not fitted')))}</code>。</p>
+      <p>当前拟合使用 <code>{html.escape(str(power_model.get('power_source', 'unknown')))}</code>，估计 <code>P_idle={html.escape(_fmt_float(power_coeffs.get('p_idle_mw'), 2))} mW</code>，<code>alpha_active_sm={html.escape(_fmt_float(power_coeffs.get('alpha_active_sm_mw'), 3))} mW/SM</code>。这是经验模型，不是硬件真相；如果 tegrastats 出现 throttling 或温度字段超过安全阈值，run 应标记 invalid。</p>
+    </section>
+
+    <section id="sm120" class="paper-section">
+      <h2>与 SM_120 方法学的关系</h2>
+      <p>参考页 <a href="https://zartbot.github.io/micro_arch/nvidia/sm_120/paper.html">Dissecting SM_120 through Microbenchmarking</a> 的价值在方法：用小内核分离 latency/throughput、SASS 验证、issue/co-issue、memory hierarchy 和 Tensor Core 路径。本文借鉴这种组织方式，但所有 Thor 章节只引用本机 evidence。</p>
+      <p>因此，诸如 sub-core 划分、pipeline 数量、SM_120 的 cache/TC 行为，都不会被写成 Thor 事实。只有当 Thor benchmark 和 SASS 支持同一结论时，才会在本文提升为实测结论。</p>
+    </section>
+
+    <section id="limits" class="paper-section">
+      <h2>局限与下一步</h2>
+      <p>当前公开版本已经包含可访问网页、代码、报告和 Phase 39 summary artifacts，但 requirement audit 仍为 partial：这反映的是研究范围很大，而不是页面发布失败。下一步应继续只推进能被证据支持的项目。</p>
+      <ul>
+        <li>继续寻找 division、P2R、FP4/FP6、MX residual latency 的 native opcode 或 architecture-specific timing 方法。</li>
+        <li>扩大 CUTLASS / workload shape sweep，但保留 correctness、SASS 和 kernel-name evidence。</li>
+        <li>把更多 raw run 摘要压缩成可发布的小表，而不是上传完整 16G raw tree。</li>
+      </ul>
+      <p>公开入口：<a href="{pages_url}">{pages_url}</a>，代码仓库：<a href="{repo_url}">{repo_url}</a>。</p>
+    </section>
+
+    <section id="references" class="paper-section">
+      <h2>参考与可复现入口</h2>
+      <ol>
+        <li><a href="https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/">NVIDIA Jetson Thor 官方介绍</a></li>
+        <li><a href="https://zartbot.github.io/micro_arch/nvidia/sm_120/paper.html">Dissecting SM_120 through Microbenchmarking 方法参考</a></li>
+        <li><a href="manifest.json">本页面使用的 manifest.json</a></li>
+        <li><a href="thor_sm110_params.json">机器可读参数 JSON</a></li>
+        <li><a href="thor_sm110_report.md">自动生成 Markdown 报告</a></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>
+"""
+
+
 def _web_suite_cards(scaffold):
     if not scaffold:
         return '<article class="suite-card unknown"><h3>No suite scaffold</h3><p>No suite metadata recorded.</p></article>'
@@ -321,6 +650,7 @@ def build_web_report(input_dir, report_markdown, params):
       <h1>{html.escape(title)}</h1>
     </div>
     <nav aria-label="Report artifacts">
+      <a href="paper.html">中文综述</a>
       <a href="thor_sm110_report.md">Markdown</a>
       <a href="thor_sm110_params.json">Params JSON</a>
       <a href="manifest.json">Manifest JSON</a>
@@ -428,6 +758,7 @@ body {
 h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); line-height: 1.08; letter-spacing: 0; }
 h2 { margin: 0 0 16px; font-size: 24px; letter-spacing: 0; }
 h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 nav { display: flex; flex-wrap: wrap; gap: 10px; }
 nav a {
   color: #0f5e9c;
@@ -482,6 +813,91 @@ table { width: 100%; border-collapse: collapse; min-width: 760px; }
 th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e6ebf1; vertical-align: top; }
 th { background: #edf5f2; color: #24313d; font-size: 13px; }
 .unsupported { background: #ffffff; border: 1px solid #d7dee8; border-radius: 8px; padding: 14px 24px; }
+.paper-body { background: #f5f7f8; color: #17202a; }
+.paper-hero {
+  padding: 36px clamp(18px, 5vw, 72px) 30px;
+  background: #ffffff;
+  border-bottom: 1px solid #d7dee8;
+}
+.paper-links {
+  margin-bottom: 24px;
+}
+.paper-subtitle {
+  max-width: 760px;
+  margin: 14px 0 0;
+  color: #506070;
+  font-size: 18px;
+}
+.paper-main {
+  width: min(980px, calc(100% - 32px));
+  margin: 28px auto 72px;
+}
+.paper-section {
+  background: #ffffff;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  padding: clamp(18px, 3vw, 30px);
+  margin-top: 18px;
+}
+.paper-section p {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+.paper-section li {
+  margin: 7px 0;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.metric-card {
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  padding: 14px;
+  background: #fbfcfd;
+}
+.metric-card strong {
+  display: block;
+  font-size: 22px;
+  color: #123;
+}
+.metric-card span {
+  display: block;
+  margin-top: 4px;
+  font-weight: 700;
+}
+.metric-card p {
+  color: #506070;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.toc-list a, .paper-section a {
+  color: #0f5e9c;
+}
+.claim-list {
+  padding-left: 0;
+  list-style: none;
+}
+.claim {
+  display: inline-block;
+  min-width: 68px;
+  margin-right: 8px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.claim.measured { color: #0f5132; background: #dff6e7; }
+.claim.inferred { color: #083344; background: #cffafe; }
+.claim.pending { color: #694600; background: #fff1c7; }
+.split-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
 pre {
   overflow: auto;
   max-height: 420px;
@@ -506,7 +922,8 @@ def write_web_report(input_dir, web_dir, report_markdown, params):
 
     (web_dir / ".nojekyll").write_text("")
     (web_dir / "index.html").write_text(build_web_report(input_dir, report_markdown, params))
-    (web_dir / "thor_sm110_report.md").write_text(report_markdown + "\n")
+    (web_dir / "paper.html").write_text(build_paper_html(input_dir, params))
+    (web_dir / "thor_sm110_report.md").write_text(report_markdown.rstrip() + "\n")
     (web_dir / "thor_sm110_params.json").write_text(json.dumps(params, indent=2, sort_keys=True) + "\n")
     (assets_dir / "style.css").write_text(_web_css())
     (assets_dir / "suite_status.svg").write_text(_suite_status_svg(manifest.get("suite_scaffold", [])))
@@ -519,9 +936,12 @@ def write_web_report(input_dir, web_dir, report_markdown, params):
 
     (web_dir / "README.md").write_text(
         "# Thor SM_110 Web Report\n\n"
-        "This directory is a local static preview and future GitHub Pages source path.\n\n"
-        "Generating these files does not publish, push, configure credentials, or create a deployment workflow. "
-        "Choose and confirm the target GitHub repository and Pages settings before publishing.\n"
+        "This directory is the GitHub Pages source path for the Thor SM_110 microbenchmark report.\n\n"
+        "Published report:\n\n"
+        "```text\n"
+        "https://vitalyankh.github.io/thor-sm110-microbench/\n"
+        "```\n\n"
+        "The long-form Chinese microarchitecture overview is `paper.html`.\n"
     )
     return web_dir
 
@@ -958,7 +1378,7 @@ def main():
     report, params = build_report(Path(args.input))
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.params).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.report).write_text(report + "\n")
+    Path(args.report).write_text(report.rstrip() + "\n")
     Path(args.params).write_text(json.dumps(params, indent=2, sort_keys=True) + "\n")
     print(f"Wrote {args.report}")
     print(f"Wrote {args.params}")

@@ -3,7 +3,7 @@
     "achieved": false,
     "reason": "Scaffold, smoke evidence, SASS/web reports, latency/issue/async slices, and workload GEMM/attention slice are present, but most full research suites remain partial."
   },
-  "created_at": "2026-07-03T06:34:40+00:00",
+  "created_at": "2026-07-03T07:21:03+00:00",
   "items": [
     {
       "evidence": [

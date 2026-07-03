@@ -19,6 +19,7 @@ body {
 h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); line-height: 1.08; letter-spacing: 0; }
 h2 { margin: 0 0 16px; font-size: 24px; letter-spacing: 0; }
 h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 nav { display: flex; flex-wrap: wrap; gap: 10px; }
 nav a {
   color: #0f5e9c;
@@ -73,6 +74,91 @@ table { width: 100%; border-collapse: collapse; min-width: 760px; }
 th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e6ebf1; vertical-align: top; }
 th { background: #edf5f2; color: #24313d; font-size: 13px; }
 .unsupported { background: #ffffff; border: 1px solid #d7dee8; border-radius: 8px; padding: 14px 24px; }
+.paper-body { background: #f5f7f8; color: #17202a; }
+.paper-hero {
+  padding: 36px clamp(18px, 5vw, 72px) 30px;
+  background: #ffffff;
+  border-bottom: 1px solid #d7dee8;
+}
+.paper-links {
+  margin-bottom: 24px;
+}
+.paper-subtitle {
+  max-width: 760px;
+  margin: 14px 0 0;
+  color: #506070;
+  font-size: 18px;
+}
+.paper-main {
+  width: min(980px, calc(100% - 32px));
+  margin: 28px auto 72px;
+}
+.paper-section {
+  background: #ffffff;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  padding: clamp(18px, 3vw, 30px);
+  margin-top: 18px;
+}
+.paper-section p {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+.paper-section li {
+  margin: 7px 0;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.metric-card {
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  padding: 14px;
+  background: #fbfcfd;
+}
+.metric-card strong {
+  display: block;
+  font-size: 22px;
+  color: #123;
+}
+.metric-card span {
+  display: block;
+  margin-top: 4px;
+  font-weight: 700;
+}
+.metric-card p {
+  color: #506070;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.toc-list a, .paper-section a {
+  color: #0f5e9c;
+}
+.claim-list {
+  padding-left: 0;
+  list-style: none;
+}
+.claim {
+  display: inline-block;
+  min-width: 68px;
+  margin-right: 8px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.claim.measured { color: #0f5132; background: #dff6e7; }
+.claim.inferred { color: #083344; background: #cffafe; }
+.claim.pending { color: #694600; background: #fff1c7; }
+.split-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
 pre {
   overflow: auto;
   max-height: 420px;

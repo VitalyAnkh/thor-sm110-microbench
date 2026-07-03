@@ -2644,6 +2644,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("sm_110: supported", report)
         self.assertIn("sm_110a: unsupported", report)
         self.assertIn("CUDA samples deviceQuery stdout: cuda_samples_deviceQuery_stdout.txt", report)
+        self.assertFalse(report.encode().endswith(b"\n\n"))
         self.assertEqual(params["cuda_samples_device_query"]["stdout_artifact"], "cuda_samples_deviceQuery_stdout.txt")
         self.assertIn("ffma_ilp32_throughput", params["instruction_latency"])
         self.assertEqual(params["instruction_matrix_status"][1]["instruction"], "IMAD")
@@ -3204,15 +3205,56 @@ class ReportTests(unittest.TestCase):
             self.assertTrue((web_dir / ".nojekyll").exists())
             self.assertTrue((web_dir / "assets/style.css").exists())
             self.assertTrue((web_dir / "assets/suite_status.svg").exists())
+            self.assertTrue((web_dir / "paper.html").exists())
             self.assertTrue((web_dir / "manifest.json").exists())
             self.assertIn("<!doctype html>", index.lower())
             self.assertIn("Dissecting Jetson Thor SM_110", index)
+            self.assertIn('href="paper.html"', index)
             self.assertIn("iadd3_dep_chain", index)
             self.assertIn("memory", index)
-            self.assertIn("local static preview", docs_readme)
-            self.assertIn("does not publish", docs_readme)
+            self.assertIn("GitHub Pages source path", docs_readme)
+            self.assertIn("https://vitalyankh.github.io/thor-sm110-microbench/", docs_readme)
             self.assertEqual(copied_params["unsupported_features"], ["sm_110a"])
             self.assertFalse((root / ".github/workflows/pages.yml").exists())
+
+            paper = (web_dir / "paper.html").read_text()
+            self.assertIn('<html lang="zh-CN">', paper)
+            self.assertIn("Jetson Thor SM_110 微架构综述", paper)
+            self.assertIn("摘要", paper)
+            self.assertIn("目录", paper)
+            self.assertIn("证据边界", paper)
+            self.assertIn("指令延迟与吞吐", paper)
+            self.assertIn("Tensor Core 与 TCGen05", paper)
+            self.assertIn("功耗、温度与经验模型", paper)
+            self.assertIn("CUDA samples deviceQuery", paper)
+            self.assertIn("Jetson Thor", paper)
+            self.assertFalse((web_dir / "thor_sm110_report.md").read_bytes().endswith(b"\n\n"))
+
+    def test_make_report_cli_writes_report_without_extra_blank_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "manifest.json").write_text(json.dumps(self.sample_manifest()))
+            report = root / "report.md"
+            params = root / "params.json"
+
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "tools/make_report.py"),
+                    "--input",
+                    str(root),
+                    "--report",
+                    str(report),
+                    "--params",
+                    str(params),
+                ],
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+
+            self.assertFalse(report.read_bytes().endswith(b"\n\n"))
 
 
 class RequirementAuditTests(unittest.TestCase):
@@ -4312,10 +4354,12 @@ class RequirementAuditTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             data = json.loads(output_json.read_text())
             markdown = output_md.read_text()
+            markdown_bytes = output_md.read_bytes()
 
         self.assertIn("Requirement Audit", markdown)
         self.assertIn("full_latency_throughput", markdown)
         self.assertIn("next measured suite", markdown.lower())
+        self.assertFalse(markdown_bytes.endswith(b"\n\n"))
         self.assertIn("next_measured_suite", data)
 
 
