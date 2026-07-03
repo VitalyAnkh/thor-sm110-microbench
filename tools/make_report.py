@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import copy
 import html
 import json
 from pathlib import Path
@@ -139,6 +140,16 @@ def _sass_evidence(row):
     strict = row.get("sass_strict_count_match")
     if strict is not None:
         evidence += "; strict count match" if strict else "; strict count mismatch"
+    control_words = row.get("sass_control_word_count")
+    encoded = row.get("sass_encoded_instruction_count")
+    if control_words is not None and encoded is not None:
+        evidence += f"; control words {control_words}/{encoded}"
+    helper_instruction_count = row.get("sass_helper_instruction_count")
+    helper_opcode_count = row.get("sass_helper_opcode_count")
+    if helper_instruction_count is not None and helper_opcode_count is not None:
+        evidence += f"; helpers {helper_instruction_count} inst / {helper_opcode_count} opcodes"
+    if row.get("sass_reuse_flags_present"):
+        evidence += "; reuse flags present"
     return evidence
 
 
@@ -319,6 +330,16 @@ def _median(values):
     return (numeric[mid - 1] + numeric[mid]) / 2.0
 
 
+def _sum_int_field(rows, field):
+    total = 0
+    for row in rows:
+        try:
+            total += int(float(row.get(field) or 0))
+        except (TypeError, ValueError):
+            pass
+    return total
+
+
 def _unique_values(rows, key):
     values = []
     seen = set()
@@ -407,6 +428,15 @@ def build_paper_html(input_dir, params):
     ]
     opcode_present = sum(1 for row in benchmarks if row.get("sass_opcode_present") is True)
     strict_count = sum(1 for row in benchmarks if row.get("valid_sass") is True)
+    sass_control_rows = [
+        row
+        for row in benchmarks
+        if row.get("sass_control_word_count") is not None and row.get("sass_encoded_instruction_count") is not None
+    ]
+    sass_helper_rows = [row for row in benchmarks if row.get("sass_helper_opcode_counts") is not None]
+    sass_control_word_total = _sum_int_field(sass_control_rows, "sass_control_word_count")
+    sass_encoded_total = _sum_int_field(sass_control_rows, "sass_encoded_instruction_count")
+    sass_helper_instruction_total = _sum_int_field(sass_helper_rows, "sass_helper_instruction_count")
     mem_methods = _unique_values(memory_rows, "method")
     workload_precisions = _unique_values(workload_rows, "precision")
     tma_cycles = _median(row.get("cycles_per_operation") for row in async_rows)
@@ -450,6 +480,16 @@ def build_paper_html(input_dir, params):
             _paper_metric("benchmark 行", _fmt_int(len(benchmarks)), f"{run_label} summary rows。"),
             _paper_metric("opcode evidence", f"{opcode_present}/{len(benchmarks)}", "SASS 中出现预期 opcode 的行数。"),
             _paper_metric("strict SASS", f"{strict_count}/{len(benchmarks)}", "静态指令数严格匹配动态 payload 的行数。"),
+            _paper_metric(
+                "control words",
+                f"{sass_control_word_total}/{sass_encoded_total}",
+                f"{len(sass_control_rows)} 行记录了 raw scheduling/control word。",
+            ),
+            _paper_metric(
+                "helper opcodes",
+                _fmt_int(sass_helper_instruction_total),
+                f"{len(sass_helper_rows)} 行记录了非 payload helper opcode 摘要。",
+            ),
         ]
     )
     suite_items = "\n".join(
@@ -474,6 +514,18 @@ def build_paper_html(input_dir, params):
         "NVIDIA CUTLASS 的 Blackwell GEMM 文档把高性能低精度路径描述为 tcgen05.mma，而不是传统 WMMA C++ API。"
         "因此本文把 WMMA 视为兼容性探针，把 CUTLASS Blackwell/TCGen05 结果和 SASS 中的 UTCQMMA、UTCOMMA 作为"
         " Thor 上 FP8、FP4、MX、FP6 Tensor Core 能力的主要本机证据。"
+    )
+    sass_control_note = (
+        f"本轮 manifest 有 {len(sass_control_rows)} 行 benchmark 携带 raw control/scheduling word 计数，"
+        f"累计 {sass_control_word_total}/{sass_encoded_total} 条 encoded instruction 匹配到 cuobjdump 后续 control word。"
+        if sass_control_rows
+        else "当前 manifest 尚未携带 raw control/scheduling word 计数。"
+    )
+    sass_helper_note = (
+        f"helper opcode summary 覆盖 {len(sass_helper_rows)} 行，累计记录 {sass_helper_instruction_total} 条非 payload helper 指令；"
+        "这些 helper 被当作污染/上下文证据，而不是吞吐 payload。"
+        if sass_helper_rows
+        else "当前 manifest 尚未携带 helper opcode summary。"
     )
 
     return f"""<!doctype html>
@@ -510,6 +562,7 @@ def build_paper_html(input_dir, params):
       <h2>目录</h2>
       <ol class="toc-list">
         <li><a href="#core-findings">核心结论</a></li>
+        <li><a href="#contributions">本文贡献</a></li>
         <li><a href="#reading-guide">读法建议</a></li>
         <li><a href="#evidence">证据边界与方法</a></li>
         <li><a href="#official-alignment">官方规格与本机证据的对齐</a></li>
@@ -537,6 +590,14 @@ def build_paper_html(input_dir, params):
       <p>第五，本仓库的价值在于证据链：每个结论都要能回到 manifest、raw JSONL、SASS dump、生成脚本或官方资料。读者若不同意某个解释，应能定位到对应 artifact 重新计算。</p>
     </section>
 
+    <section id="contributions" class="paper-section">
+      <h2>本文贡献</h2>
+      <p>本文的第一项贡献是把 Jetson Thor 的微架构研究拆成可审计层级：平台规格、编译入口、SASS lowering、单指令 microbenchmark、memory/async slice、Tensor Core 路径、workload proxy 和功耗观测分别给出证据，不把任一层级当作全部真相。</p>
+      <p>第二项贡献是修正 FP8/FP4/MX 判断方法：Thor 的 Blackwell Tensor Core 能力需要结合官方 Thor/T5000 资料、CUTLASS Blackwell TCGen05 路径和本机 SASS opcode，而不能只用传统 WMMA fragment probe 得出否定结论。</p>
+      <p>第三项贡献是把 SASS validation 从“是否出现目标 opcode”推进到更细的证据摘要：{html.escape(sass_control_note)} {html.escape(sass_helper_note)}</p>
+      <p>第四项贡献是给出可复现发布路径：GitHub Pages 保留轻量 manifest、params、HTML 和 Markdown，完整 raw run 留在本机；这样页面可公开阅读，研究者仍能从脚本和 run label 复现实验。</p>
+    </section>
+
     <section id="reading-guide" class="paper-section">
       <h2>读法建议</h2>
       <p>微基准不是结论本身。微基准只是把复杂 GPU 行为拆成可观察信号；真正的结论来自三个问题：这个信号是否可重复、SASS 是否确认了被测路径、以及该路径是否代表目标工作负载。</p>
@@ -550,6 +611,7 @@ def build_paper_html(input_dir, params):
       <p>本研究采用和公开 SM_120 microbenchmark 工作相近的方法：构造小内核、用 <code>clock64()</code> 计时、保留 raw JSONL、dump SASS，并把每个 case 的编译 flag、工具版本、运行参数和 SASS 验证结果写进 manifest。不同之处是：Thor 的结论只从本机证据推出，SM_120 只作为方法参考。</p>
       <p>当前报告页不是“广告规格表”。例如 Tensor Core 的 FP8/FP4/MX 结论来自本地 CUTLASS Blackwell TCGen05 路径和 SASS opcode，而不是只因为官方材料提到平台支持 FP8。{html.escape(official_fp_note)}</p>
       <p>SASS 证据也分层处理：opcode presence 表示目标 opcode 在对应 kernel dump 中出现；strict count match 表示静态 opcode 数和动态 payload 计数完全一致。looped kernel 常常只有前者，不应被误读为无效，也不应被夸大成完整动态 trace。</p>
+      <p>{html.escape(sass_control_note)} 这些 raw words 目前只作为“反汇编中存在调度/control 字段”的证据；本文不会在未完成 bit 语义反推前宣称 stall、yield 或 scoreboard 的具体编码。{html.escape(sass_helper_note)}</p>
       <p>本机 raw 数据大于适合直接发布的体量，所以公开页面保留摘要和机器可读参数，完整重跑入口保留在仓库脚本中。这个取舍让 GitHub Pages 可读，同时不牺牲本地可复现路径。</p>
       <ul class="claim-list">
         <li><span class="claim measured">实测</span>：CUDA API、deviceQuery、benchmark raw rows、SASS、CUTLASS 输出或 tegrastats/hwmon 直接支持。</li>
@@ -1004,6 +1066,43 @@ pre {
 """
 
 
+def _compact_sass_results_for_web(sass_results, sample_limit=8):
+    compact_results = []
+    for result in sass_results:
+        compact = {key: value for key, value in result.items() if key != "entries"}
+        compact_entries = []
+        for entry in result.get("entries", []):
+            instructions = entry.get("instructions", [])
+            compact_entry = {key: value for key, value in entry.items() if key != "instructions"}
+            compact_entry["sample_instructions"] = [
+                {
+                    key: instruction.get(key)
+                    for key in [
+                        "address",
+                        "opcode",
+                        "raw_opcode",
+                        "instruction_encoding",
+                        "control_word",
+                        "reuse_present",
+                    ]
+                    if instruction.get(key) is not None
+                }
+                for instruction in instructions[:sample_limit]
+            ]
+            compact_entry["instructions_omitted"] = max(0, len(instructions) - sample_limit)
+            compact_entries.append(compact_entry)
+        compact["entries"] = compact_entries
+        compact_results.append(compact)
+    return compact_results
+
+
+def _compact_manifest_for_web(manifest):
+    compact = copy.deepcopy(manifest)
+    if isinstance(compact.get("sass"), list):
+        compact["sass"] = _compact_sass_results_for_web(compact["sass"])
+    return compact
+
+
 def write_web_report(input_dir, web_dir, report_markdown, params):
     input_dir = Path(input_dir)
     web_dir = Path(web_dir)
@@ -1019,8 +1118,9 @@ def write_web_report(input_dir, web_dir, report_markdown, params):
     (assets_dir / "style.css").write_text(_web_css())
     (assets_dir / "suite_status.svg").write_text(_suite_status_svg(manifest.get("suite_scaffold", [])))
 
+    published_manifest = _compact_manifest_for_web(manifest)
     (web_dir / "manifest.json").write_text(
-        json.dumps(manifest, separators=(",", ":"), sort_keys=True) + "\n"
+        json.dumps(published_manifest, separators=(",", ":"), sort_keys=True) + "\n"
     )
 
     (web_dir / "README.md").write_text(

@@ -1067,6 +1067,40 @@ def dump_sass(build_dir, target, output_dir):
     return result
 
 
+def compact_sass_results(sass_results, sample_limit=8):
+    compact_results = []
+    for result in sass_results:
+        compact = {key: value for key, value in result.items() if key != "entries"}
+        compact_entries = []
+        for entry in result.get("entries", []):
+            instructions = entry.get("instructions", [])
+            compact_entry = {
+                key: value
+                for key, value in entry.items()
+                if key not in {"instructions"}
+            }
+            compact_entry["sample_instructions"] = [
+                {
+                    key: instruction.get(key)
+                    for key in [
+                        "address",
+                        "opcode",
+                        "raw_opcode",
+                        "instruction_encoding",
+                        "control_word",
+                        "reuse_present",
+                    ]
+                    if instruction.get(key) is not None
+                }
+                for instruction in instructions[:sample_limit]
+            ]
+            compact_entry["instructions_omitted"] = max(0, len(instructions) - sample_limit)
+            compact_entries.append(compact_entry)
+        compact["entries"] = compact_entries
+        compact_results.append(compact)
+    return compact_results
+
+
 def load_json_records(path):
     records = []
     path = Path(path)
@@ -1387,6 +1421,15 @@ def annotate_sass_validation(benchmarks, sass_results):
             row["sass_kernel"] = None
             row["sass_opcode_present"] = False
             row["sass_opcode_count"] = 0
+            row["sass_static_opcode_count"] = 0
+            row["sass_dynamic_expected_opcode_count"] = None
+            row["sass_static_matches_dynamic_payload"] = False
+            row["sass_control_word_count"] = 0
+            row["sass_encoded_instruction_count"] = 0
+            row["sass_reuse_flags_present"] = False
+            row["sass_helper_opcode_count"] = 0
+            row["sass_helper_instruction_count"] = 0
+            row["sass_helper_opcode_counts"] = {}
             if rule.get("secondary_opcode"):
                 row["sass_secondary_expected_opcode"] = rule["secondary_opcode"]
                 row["sass_secondary_opcode_present"] = False
@@ -1416,6 +1459,12 @@ def annotate_sass_validation(benchmarks, sass_results):
         row["sass_strict_count_match"] = validation["strict_count_match"]
         row["sass_validation_level"] = validation["validation_level"]
         row["sass_validation_errors"] = validation["errors"]
+        row["sass_control_word_count"] = entry.get("control_word_count", 0)
+        row["sass_encoded_instruction_count"] = entry.get("encoded_instruction_count", 0)
+        row["sass_reuse_flags_present"] = bool(entry.get("has_reuse_flags"))
+        row["sass_helper_opcode_count"] = validation["helper_opcode_count"]
+        row["sass_helper_instruction_count"] = validation["helper_instruction_count"]
+        row["sass_helper_opcode_counts"] = validation["helper_opcode_counts"]
         valid_sass = validation["valid_sass"]
         if rule.get("secondary_opcode"):
             secondary = rule["secondary_opcode"]
@@ -3877,7 +3926,7 @@ def run_suite(args):
             processed_dir = ROOT / "data" / "processed"
             processed_dir.mkdir(parents=True, exist_ok=True)
             (processed_dir / "sass_manifest.json").write_text(
-                json.dumps(sass_results, indent=2, sort_keys=True) + "\n"
+                json.dumps(compact_sass_results(sass_results), indent=2, sort_keys=True) + "\n"
             )
         elif suite_has_runnable_targets(suite_scaffold):
             run_results.append(

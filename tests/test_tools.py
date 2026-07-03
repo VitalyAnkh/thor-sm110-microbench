@@ -66,6 +66,27 @@ class ParseSassTests(unittest.TestCase):
         self.assertEqual(entries[0]["opcode_counts"]["STG"], 1)
         self.assertEqual(entries[1]["opcode_counts"]["FFMA"], 1)
 
+    def test_extract_kernel_entries_records_control_words_and_reuse_metadata(self):
+        mod = load_module("tools/parse_sass.py", "parse_sass")
+        sass = """
+        Function : _Z18iadd3_latency_kernelPyy
+        /*0000*/                   IADD3 R1, R2.reuse, 0x1, RZ ;                  /* 0x0000000102017810 */
+                                                                                  /* 0x000fe20007ffe0ff */
+        /*0010*/                   STG.E [R4], R1 ;                              /* 0x0000000104007986 */
+                                                                                  /* 0x001fe2000c101b04 */
+        """
+
+        entries = mod.extract_kernel_entries(sass)
+
+        first = entries[0]["instructions"][0]
+        self.assertEqual(first["address"], "0000")
+        self.assertEqual(first["instruction_encoding"], "0x0000000102017810")
+        self.assertEqual(first["control_word"], "0x000fe20007ffe0ff")
+        self.assertTrue(first["reuse_present"])
+        self.assertEqual(entries[0]["encoded_instruction_count"], 2)
+        self.assertEqual(entries[0]["control_word_count"], 2)
+        self.assertTrue(entries[0]["has_reuse_flags"])
+
     def test_validate_payload_separates_opcode_evidence_from_strict_match(self):
         mod = load_module("tools/parse_sass.py", "parse_sass")
         entry = {
@@ -100,6 +121,20 @@ class ParseSassTests(unittest.TestCase):
         self.assertIsNone(validation["dynamic_expected_opcode_count"])
         self.assertIsNone(validation["static_matches_dynamic_payload"])
         self.assertTrue(validation["opcode_present"])
+
+    def test_validate_payload_reports_non_payload_helper_opcode_summary(self):
+        mod = load_module("tools/parse_sass.py", "parse_sass")
+        entry = {
+            "kernel": "_Z20iadd3_latency_kernelPyPjii",
+            "opcode_counts": {"IADD3": 4, "CS2R": 2, "STG": 1, "LDC": 3},
+            "spill_or_local_access": False,
+        }
+
+        validation = mod.validate_payload(entry, "IADD3")
+
+        self.assertEqual(validation["helper_instruction_count"], 6)
+        self.assertEqual(validation["helper_opcode_counts"], {"CS2R": 2, "LDC": 3, "STG": 1})
+        self.assertEqual(validation["helper_opcode_count"], 3)
 
 
 class RunAllSassAnnotationTests(unittest.TestCase):
@@ -247,6 +282,9 @@ class RunAllSassAnnotationTests(unittest.TestCase):
                     {
                         "kernel": "_Z20iadd3_latency_kernelPyPjii",
                         "opcode_counts": {"IADD3": 4},
+                        "encoded_instruction_count": 4,
+                        "control_word_count": 4,
+                        "has_reuse_flags": True,
                         "spill_or_local_access": False,
                     }
                 ],
@@ -267,6 +305,10 @@ class RunAllSassAnnotationTests(unittest.TestCase):
         self.assertFalse(row["sass_strict_count_match"])
         self.assertFalse(row["valid_sass"])
         self.assertIn("expected 1024 IADD3, found 4", row["sass_validation_errors"])
+        self.assertEqual(row["sass_control_word_count"], 4)
+        self.assertEqual(row["sass_encoded_instruction_count"], 4)
+        self.assertTrue(row["sass_reuse_flags_present"])
+        self.assertEqual(row["sass_helper_instruction_count"], 0)
 
     def test_annotate_sass_validation_records_secondary_coissue_opcode(self):
         mod = load_module("scripts/run_all.py", "run_all_coissue_sass")
@@ -2716,6 +2758,12 @@ class ReportTests(unittest.TestCase):
                     "sass_opcode_count": 4,
                     "sass_opcode_present": True,
                     "sass_strict_count_match": False,
+                    "sass_control_word_count": 4,
+                    "sass_encoded_instruction_count": 4,
+                    "sass_reuse_flags_present": True,
+                    "sass_helper_opcode_count": 2,
+                    "sass_helper_instruction_count": 3,
+                    "sass_helper_opcode_counts": {"CS2R": 2, "STG": 1},
                     "valid_sass": True,
                     "sass_manifest": "sass_manifest.json#iadd3_dep_chain",
                 },
@@ -2788,6 +2836,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn("iadd3_dep_chain", report)
         self.assertIn("Strict SASS", report)
         self.assertIn("IADD3 present (4)", report)
+        self.assertIn("control words 4/4", report)
+        self.assertIn("helpers 3 inst / 2 opcodes", report)
         self.assertIn("ffma_ilp32_throughput", report)
         self.assertIn("static 64; dynamic payload 32768", report)
         self.assertIn("sass_manifest.json#iadd3_dep_chain", report)
@@ -3400,6 +3450,10 @@ class ReportTests(unittest.TestCase):
             self.assertGreaterEqual(paper.count('<section id="'), 16)
             self.assertGreaterEqual(paper.count("<p>"), 45)
             self.assertIn("核心结论", paper)
+            self.assertIn("本文贡献", paper)
+            self.assertIn("SASS validation", paper)
+            self.assertIn("raw control/scheduling word", paper)
+            self.assertIn("helper opcode summary", paper)
             self.assertIn("官方规格与本机证据的对齐", paper)
             self.assertIn("tcgen05.mma", paper)
             self.assertIn("WMMA 只是兼容性探针", paper)
@@ -3459,7 +3513,34 @@ class ReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             manifest = self.sample_manifest()
-            manifest["sass"] = [{"target": "instruction_latency", "sass": "IADD3\\n" * 100}]
+            manifest["sass"] = [
+                {
+                    "target": "instruction_latency",
+                    "available": True,
+                    "entries": [
+                        {
+                            "kernel": "_Z20iadd3_latency_kernelPyPjii",
+                            "instruction_count": 10,
+                            "encoded_instruction_count": 10,
+                            "control_word_count": 10,
+                            "has_reuse_flags": True,
+                            "opcode_counts": {"IADD3": 4, "CS2R": 2},
+                            "instructions": [
+                                {
+                                    "address": f"{idx:04x}",
+                                    "opcode": "IADD3",
+                                    "raw_opcode": "IADD3",
+                                    "instruction_encoding": "0x0000000102017810",
+                                    "control_word": "0x000fe20007ffe0ff",
+                                    "reuse_present": True,
+                                    "line": "IADD3 R1, R2.reuse, 0x1, RZ ;",
+                                }
+                                for idx in range(10)
+                            ],
+                        }
+                    ],
+                }
+            ]
             (root / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             report, params = mod.build_report(root)
             web_dir = root / "docs"
@@ -3470,6 +3551,11 @@ class ReportTests(unittest.TestCase):
             copied_manifest = json.loads(published)
             self.assertEqual(copied_manifest["benchmarks"][0]["case"], "iadd3_dep_chain")
             self.assertIn("sass", copied_manifest)
+            sass_entry = copied_manifest["sass"][0]["entries"][0]
+            self.assertNotIn("instructions", sass_entry)
+            self.assertEqual(len(sass_entry["sample_instructions"]), 8)
+            self.assertEqual(sass_entry["instructions_omitted"], 2)
+            self.assertNotIn("line", sass_entry["sample_instructions"][0])
             self.assertNotIn('\n  "benchmarks"', published)
             self.assertLess(len(published), len((root / "manifest.json").read_text()))
 
@@ -4536,7 +4622,17 @@ class RequirementAuditTests(unittest.TestCase):
                 (root / required_dir).mkdir(parents=True, exist_ok=True)
             manifest = {
                 "device": {"name": "NVIDIA Thor"},
-                "benchmarks": [{"case": "iadd3_dep_chain", "method": "dependent_chain"}],
+                "benchmarks": [
+                    {
+                        "case": "iadd3_dep_chain",
+                        "method": "dependent_chain",
+                        "sass_opcode_present": True,
+                        "sass_control_word_count": 4,
+                        "sass_encoded_instruction_count": 4,
+                        "sass_helper_opcode_counts": {"CS2R": 2},
+                        "sass_helper_instruction_count": 2,
+                    }
+                ],
                 "arch_probes": {
                     "sm_110": {"supported": True},
                     "sm_110a": {"supported": True},
@@ -4566,6 +4662,11 @@ class RequirementAuditTests(unittest.TestCase):
         self.assertTrue(any("CUDA samples deviceQuery" in evidence for evidence in device["evidence"]))
         self.assertFalse(any("compute_110 and compute_110a" in gap for gap in cmake["gaps"]))
         self.assertTrue(any("compile-only probes" in evidence for evidence in cmake["evidence"]))
+        sass = by_id["sass_validation"]
+        self.assertFalse(any("Control-code/scheduling fields are not parsed" in gap for gap in sass["gaps"]))
+        self.assertFalse(any("Unexpected helper instruction filtering is limited" in gap for gap in sass["gaps"]))
+        self.assertTrue(any("control/scheduling raw words" in evidence for evidence in sass["evidence"]))
+        self.assertTrue(any("helper opcode summaries" in evidence for evidence in sass["evidence"]))
 
     def test_audit_cli_writes_json_and_markdown(self):
         with tempfile.TemporaryDirectory() as tmp:

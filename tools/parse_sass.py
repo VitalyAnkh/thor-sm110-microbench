@@ -7,7 +7,12 @@ from pathlib import Path
 
 
 FUNCTION_RE = re.compile(r"^\s*Function\s*:\s*(\S+)")
-INSTRUCTION_RE = re.compile(r"/\*[0-9a-fA-Fx]+\*/\s*(?:@\S+\s+)?([A-Z][A-Z0-9_.]*)")
+INSTRUCTION_RE = re.compile(
+    r"/\*(?P<address>[0-9a-fA-Fx]+)\*/\s*"
+    r"(?:@\S+\s+)?(?P<opcode>[A-Z][A-Z0-9_.]*)"
+)
+INLINE_ENCODING_RE = re.compile(r"/\*\s*(0x[0-9a-fA-F]+)\s*\*/\s*$")
+CONTROL_WORD_RE = re.compile(r"^\s*/\*\s*(0x[0-9a-fA-F]+)\s*\*/\s*$")
 
 
 def normalize_opcode(opcode):
@@ -17,6 +22,7 @@ def normalize_opcode(opcode):
 def extract_kernel_entries(sass_text):
     entries = []
     current = None
+    pending_instruction = None
 
     for line in sass_text.splitlines():
         function_match = FUNCTION_RE.search(line)
@@ -28,18 +34,38 @@ def extract_kernel_entries(sass_text):
                 "spill_or_local_access": False,
             }
             entries.append(current)
+            pending_instruction = None
             continue
 
         if current is None:
             continue
 
-        instruction_match = INSTRUCTION_RE.search(line)
-        if not instruction_match:
+        control_match = CONTROL_WORD_RE.match(line)
+        if control_match and pending_instruction is not None:
+            pending_instruction["control_word"] = control_match.group(1)
+            pending_instruction = None
             continue
 
-        raw_opcode = instruction_match.group(1)
+        instruction_match = INSTRUCTION_RE.search(line)
+        if not instruction_match:
+            pending_instruction = None
+            continue
+
+        raw_opcode = instruction_match.group("opcode")
         opcode = normalize_opcode(raw_opcode)
-        current["instructions"].append({"opcode": opcode, "raw_opcode": raw_opcode, "line": line.strip()})
+        instruction = {
+            "address": instruction_match.group("address"),
+            "opcode": opcode,
+            "raw_opcode": raw_opcode,
+            "line": line.strip(),
+            "reuse_present": ".reuse" in line.lower(),
+        }
+        encoding_match = INLINE_ENCODING_RE.search(line)
+        encoding = encoding_match.group(1) if encoding_match else None
+        if encoding:
+            instruction["instruction_encoding"] = encoding
+        current["instructions"].append(instruction)
+        pending_instruction = instruction
         current["opcode_counts"][opcode] += 1
         if opcode in {"LDL", "STL"} or "LOCAL" in line.upper():
             current["spill_or_local_access"] = True
@@ -47,6 +73,12 @@ def extract_kernel_entries(sass_text):
     for entry in entries:
         entry["opcode_counts"] = dict(entry["opcode_counts"])
         entry["instruction_count"] = len(entry["instructions"])
+        entry["encoded_instruction_count"] = sum(
+            1 for instruction in entry["instructions"] if instruction.get("instruction_encoding")
+        )
+        entry["control_word_count"] = sum(1 for instruction in entry["instructions"] if instruction.get("control_word"))
+        entry["has_control_words"] = entry["control_word_count"] > 0
+        entry["has_reuse_flags"] = any(instruction.get("reuse_present") for instruction in entry["instructions"])
 
     return entries
 
@@ -55,6 +87,11 @@ def validate_payload(entry, expected_opcode, expected_count=None, forbidden_opco
     forbidden_opcodes = set(forbidden_opcodes or [])
     counts = entry.get("opcode_counts", {})
     actual = counts.get(expected_opcode, 0)
+    helper_opcode_counts = {
+        opcode: counts[opcode]
+        for opcode in sorted(counts)
+        if opcode != expected_opcode and counts.get(opcode, 0)
+    }
     opcode_present = actual > 0
     strict_count_match = None
     errors = []
@@ -82,6 +119,9 @@ def validate_payload(entry, expected_opcode, expected_count=None, forbidden_opco
         "strict_count_match": strict_count_match,
         "static_matches_dynamic_payload": strict_count_match,
         "validation_level": "strict_count" if expected_count is not None else "opcode_present",
+        "helper_opcode_counts": helper_opcode_counts,
+        "helper_opcode_count": len(helper_opcode_counts),
+        "helper_instruction_count": sum(helper_opcode_counts.values()),
         "forbidden_opcodes": sorted(forbidden_opcodes),
         "spill_or_local_access": bool(entry.get("spill_or_local_access")),
     }

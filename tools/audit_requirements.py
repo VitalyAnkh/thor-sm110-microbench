@@ -192,6 +192,12 @@ def audit_repository(root=ROOT):
     thermal_guard_summary = manifest.get("thermal_guard_summary", {})
     strict_sass = [row for row in benchmarks if row.get("valid_sass") is True]
     opcode_present = [row for row in benchmarks if row.get("sass_opcode_present") is True]
+    sass_control_rows = [
+        row
+        for row in benchmarks
+        if row.get("sass_control_word_count") is not None and row.get("sass_encoded_instruction_count") is not None
+    ]
+    sass_helper_rows = [row for row in benchmarks if row.get("sass_helper_opcode_counts") is not None]
     latency_rows = [row for row in benchmarks if row.get("method") == "dependent_chain" or "latency" in row.get("case", "")]
     throughput_rows = [
         row
@@ -941,6 +947,22 @@ def audit_repository(root=ROOT):
         timing_gaps.append(
             "Thermal throttling invalidation is documented but not enforced in runner logic"
         )
+    sass_validation_evidence = [
+        f"{len(opcode_present)} rows have opcode evidence",
+        f"{len(strict_sass)} rows have strict SASS count matches",
+        "data/processed/sass_manifest.json exists",
+    ]
+    if sass_control_rows:
+        sass_validation_evidence.append(
+            f"{len(sass_control_rows)} rows include SASS control/scheduling raw words"
+        )
+    if sass_helper_rows:
+        sass_validation_evidence.append(f"{len(sass_helper_rows)} rows include helper opcode summaries")
+    sass_validation_gaps = ["Looped smoke payloads do not strict-match most expected instruction counts"]
+    if not sass_control_rows:
+        sass_validation_gaps.append("Control-code/scheduling fields are not parsed from disassembler output")
+    if not sass_helper_rows:
+        sass_validation_gaps.append("Unexpected helper instruction filtering is limited")
     items = [
         item(
             "repo_scaffold",
@@ -1032,16 +1054,8 @@ def audit_repository(root=ROOT):
             "sass_validation",
             "SASS extraction and strict validation linkage",
             "partial" if opcode_present else "missing",
-            evidence=[
-                f"{len(opcode_present)} rows have opcode evidence",
-                f"{len(strict_sass)} rows have strict SASS count matches",
-                "data/processed/sass_manifest.json exists",
-            ],
-            gaps=[
-                "Looped smoke payloads do not strict-match most expected instruction counts",
-                "Control-code/scheduling fields are not parsed from disassembler output",
-                "Unexpected helper instruction filtering is limited",
-            ],
+            evidence=sass_validation_evidence,
+            gaps=sass_validation_gaps,
         ),
         item(
             "full_latency_throughput",
