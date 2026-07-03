@@ -94,6 +94,7 @@ def build_params(manifest):
         "power_rail_rows": manifest.get("power_rail_rows", []),
         "power_empirical_model": manifest.get("power_empirical_model", {}),
         "thermal_guard_events": manifest.get("thermal_guard_events", []),
+        "thermal_guard_summary": manifest.get("thermal_guard_summary", {}),
         "instruction_compile_probes": manifest.get("instruction_compile_probes", []),
         "instruction_matrix_status": manifest.get("instruction_matrix_status", []),
         "unsupported_features": manifest.get("unsupported_features", []),
@@ -470,6 +471,11 @@ def build_paper_html(input_dir, params):
         "最高 sparse FP4 AI compute，并说明 Transformer Engine 可在 FP4/FP8 精度间动态切换；本文只把这些作为"
         "平台能力背景，微基准结论仍以本仓库实测为准。"
     )
+    tcgen05_note = (
+        "NVIDIA CUTLASS 的 Blackwell GEMM 文档把高性能低精度路径描述为 tcgen05.mma，而不是传统 WMMA C++ API。"
+        "因此本文把 WMMA 视为兼容性探针，把 CUTLASS Blackwell/TCGen05 结果和 SASS 中的 UTCQMMA、UTCOMMA 作为"
+        " Thor 上 FP8、FP4、MX、FP6 Tensor Core 能力的主要本机证据。"
+    )
 
     return f"""<!doctype html>
 <html lang="zh-CN">
@@ -497,13 +503,18 @@ def build_paper_html(input_dir, params):
       <h2>摘要</h2>
       <p>本文是 <code>thor-sm110-microbench</code> 的中文论文式综述页，目标不是复述所有原始表格，而是把本机 Jetson Thor 上已经跑通的 microbenchmark、SASS 反汇编、CUDA API 返回值、CUTLASS/TCGen05 证据、功耗日志和发布工件组织成一篇可以连续阅读的微架构解读。</p>
       <p>当前公开页面基于 <code>{html.escape(run_label)}</code>：官方 CUDA samples <code>deviceQuery</code> 返回 <code>{html.escape(str(cuda_samples.get('stdout_artifact', 'unavailable')))}</code>，设备为 <strong>{html.escape(str(device.get('name', 'unknown')))}</strong>，compute capability 为 <strong>{html.escape(str(device.get('compute_capability', 'unknown')))}</strong>。所有“结论”都被分成实测、推测模型和待证三类，避免把 SM_120 或桌面 Blackwell 的结论直接迁移到 Thor。</p>
+      <p>本文的写法刻意接近论文：先说明研究问题与证据等级，再分别讨论指令、发射、存储、异步通路、Tensor Core、工作负载和功耗。每个小节都先给解释，再给数据入口；读者不需要先读完整 CSV 才能理解结论边界。</p>
       <div class="metric-grid">{metrics}</div>
     </section>
 
     <section id="toc" class="paper-section">
       <h2>目录</h2>
       <ol class="toc-list">
+        <li><a href="#core-findings">核心结论</a></li>
+        <li><a href="#reading-guide">读法建议</a></li>
         <li><a href="#evidence">证据边界与方法</a></li>
+        <li><a href="#official-alignment">官方规格与本机证据的对齐</a></li>
+        <li><a href="#methodology">微基准设计</a></li>
         <li><a href="#platform">平台与 SM_110 基线</a></li>
         <li><a href="#instructions">指令延迟与吞吐</a></li>
         <li><a href="#pipeline">issue pipeline 与 warp scheduler</a></li>
@@ -512,15 +523,35 @@ def build_paper_html(input_dir, params):
         <li><a href="#tensorcore">Tensor Core 与 TCGen05</a></li>
         <li><a href="#workload">GEMM / Attention 工作负载含义</a></li>
         <li><a href="#power">功耗、温度与经验模型</a></li>
+        <li><a href="#artifact-map">可复现工件地图</a></li>
         <li><a href="#sm120">与 SM_120 方法学的关系</a></li>
         <li><a href="#limits">局限与下一步</a></li>
       </ol>
+    </section>
+
+    <section id="core-findings" class="paper-section">
+      <h2>核心结论</h2>
+      <p>第一，Thor 不能只按 <code>sm_110</code> baseline 判断。<code>sm_110</code> 对某些 narrow conversion 会走 fallback 或 helper 序列，而本轮 <code>sm_110a</code> 证据已经显示 FP4、FP6、MX narrow conversion 可落到 <code>F2FP</code> 家族，并且相应状态行已推进到 throughput measured。</p>
+      <p>第二，FP8 不应再被判为 Thor 不支持。更准确的说法是：CUDA WMMA C++ API 路径没有暴露 FP8 fragment specialization，但 Thor/T5000 的官方 Blackwell 平台定位、CUTLASS Blackwell TCGen05 GEMM、以及本机 <code>UTCQMMA</code> SASS 证据共同支持 FP8 Tensor Core 路径存在。</p>
+      <p>第三，当前 instruction matrix 已经覆盖大多数可防御的单指令或可控 PTX 映射；剩余 <code>INT32_DIV</code>、<code>INT64_DIV</code>、<code>P2R</code> 不是“没有运行”，而是没有找到能把 native opcode、计时语义和 SASS 证据同时闭合的方法。</p>
+      <p>第四，memory、async/TMA/cluster、workload 和 power 章节目前是 bounded slices。它们已经提供方向正确的实测入口，但不能被读成完整数据中心级 profiling 报告。</p>
+      <p>第五，本仓库的价值在于证据链：每个结论都要能回到 manifest、raw JSONL、SASS dump、生成脚本或官方资料。读者若不同意某个解释，应能定位到对应 artifact 重新计算。</p>
+    </section>
+
+    <section id="reading-guide" class="paper-section">
+      <h2>读法建议</h2>
+      <p>微基准不是结论本身。微基准只是把复杂 GPU 行为拆成可观察信号；真正的结论来自三个问题：这个信号是否可重复、SASS 是否确认了被测路径、以及该路径是否代表目标工作负载。</p>
+      <p>因此，阅读本文时不要只看一行 latency 或 TFLOP/s。先看该行的 <code>method</code>、<code>selected_arch</code>、opcode evidence、strict SASS 状态和 source，再判断它适合回答哪个问题。</p>
+      <p>本文使用“实测、推测模型、待证”三类标签来降低误读风险。实测不等于全覆盖，推测模型不等于硬件结构，待证也不等于不支持。</p>
+      <p>如果你要优化 kernel，优先使用 instruction、memory、Tensor Core 和 workload 章节的交集：单项 microbenchmark 可以解释瓶颈来源，但最终 kernel 仍需要端到端 correctness 与吞吐验证。</p>
     </section>
 
     <section id="evidence" class="paper-section">
       <h2>证据边界与方法</h2>
       <p>本研究采用和公开 SM_120 microbenchmark 工作相近的方法：构造小内核、用 <code>clock64()</code> 计时、保留 raw JSONL、dump SASS，并把每个 case 的编译 flag、工具版本、运行参数和 SASS 验证结果写进 manifest。不同之处是：Thor 的结论只从本机证据推出，SM_120 只作为方法参考。</p>
       <p>当前报告页不是“广告规格表”。例如 Tensor Core 的 FP8/FP4/MX 结论来自本地 CUTLASS Blackwell TCGen05 路径和 SASS opcode，而不是只因为官方材料提到平台支持 FP8。{html.escape(official_fp_note)}</p>
+      <p>SASS 证据也分层处理：opcode presence 表示目标 opcode 在对应 kernel dump 中出现；strict count match 表示静态 opcode 数和动态 payload 计数完全一致。looped kernel 常常只有前者，不应被误读为无效，也不应被夸大成完整动态 trace。</p>
+      <p>本机 raw 数据大于适合直接发布的体量，所以公开页面保留摘要和机器可读参数，完整重跑入口保留在仓库脚本中。这个取舍让 GitHub Pages 可读，同时不牺牲本地可复现路径。</p>
       <ul class="claim-list">
         <li><span class="claim measured">实测</span>：CUDA API、deviceQuery、benchmark raw rows、SASS、CUTLASS 输出或 tegrastats/hwmon 直接支持。</li>
         <li><span class="claim inferred">推测模型</span>：例如功耗线性模型，只用于解释趋势，不当作硬件真相。</li>
@@ -528,10 +559,27 @@ def build_paper_html(input_dir, params):
       </ul>
     </section>
 
+    <section id="official-alignment" class="paper-section">
+      <h2>官方规格与本机证据的对齐</h2>
+      <p>NVIDIA 官方 Jetson Thor 博客把 Jetson AGX Thor 描述为 Blackwell GPU 平台，并给出 128 GB 内存、最高 2070 sparse FP4 TFLOPS、40-130 W 功耗包络等平台级信息。本文不把这些数字当作 microbenchmark 测量值，只用它们约束“Thor 应该具备什么能力”的先验。</p>
+      <p>同一篇官方材料还说明 Thor 引入 native FP4 quantization，Transformer Engine 可在 FP4 和 FP8 之间动态切换；规格表中 T5000 GPU 行列出 96 个 Blackwell 第五代 Tensor Core。这个背景直接反驳“Thor 没有 FP8/FP4 方向能力”的粗略判断。</p>
+      <p>与官方规格对齐后，本机证据进一步区分 API 层和硬件路径：WMMA 只是兼容性探针，不能作为 Thor FP8 能力的唯一判据；CUTLASS Blackwell 例程、<code>tcgen05.mma</code> 语义和 <code>UTCQMMA</code>/<code>UTCOMMA</code> SASS 才是本页低精度 Tensor Core 结论的主线。</p>
+      <p>{html.escape(tcgen05_note)}</p>
+    </section>
+
+    <section id="methodology" class="paper-section">
+      <h2>微基准设计</h2>
+      <p>latency 用 dependent chain 降低 ILP 干扰；throughput 用 ILP sweep 逐步增加独立链数，观察同一 opcode 在更多可并行工作下的 issue 极限。两者回答的问题不同，不能混成一个“速度”指标。</p>
+      <p>memory suite 用 pointer chase、coalesced bandwidth、cache operator、UVM/coherence、PMU/perf 和 capacity touch 分别探测不同层面。pointer chase 更接近访问延迟，bandwidth 更接近流式吞吐，cache operator 只说明特定 PTX hint 的 lowering 和性能趋势。</p>
+      <p>Tensor Core suite 分两层：WMMA probe 测 CUDA C++ API 的传统入口，CUTLASS/TCGen05 行测 Blackwell 上更地道的 MMA 路径。若两者冲突，应优先按“它们测的不是同一个层级”解释。</p>
+      <p>power suite 使用 host telemetry，不修改 OCP/TDP/thermal 保护，不自动 reboot，也不把 MAXN 当作默认行为。若温度或 throttling 事件触发，正确行为是停止测试并把 run 标为 invalid。</p>
+    </section>
+
     <section id="platform" class="paper-section">
       <h2>平台与 SM_110 基线</h2>
       <p>本机 CUDA runtime 报告 {html.escape(str(device.get('multiProcessorCount', 'unknown')))} 个 SM，warp size 为 {html.escape(str(device.get('warpSize', 'unknown')))}，L2 为 {html.escape(_fmt_bytes(device.get('l2CacheSize')))}，全局内存为 {html.escape(_fmt_bytes(device.get('totalGlobalMem')))}。<code>sm_110</code> 与 <code>sm_110a</code> 都通过显式 probe 管理，避免依赖 CMake 自动推断。</p>
       <p>官方 CUDA samples deviceQuery 已纳入工具链捕获，stdout 原文保存在本地 raw run 中，报告级摘要则随 <code>docs/manifest.json</code> 发布。这个步骤用来校验本仓库自己的 device query，不替代后续 microbenchmark。</p>
+      <p>Thor 与桌面 Blackwell 的差异必须保守处理：相同的 Blackwell 品牌不保证相同 SM 子系统，相同的 PTX family 也不保证 ptxas 选择相同 SASS。因此本页在每个架构敏感结论中显式记录 <code>selected_arch</code> 和 probe 结果。</p>
       <ul>{suite_items or '<li>未记录 suite scaffold。</li>'}</ul>
     </section>
 
@@ -539,6 +587,8 @@ def build_paper_html(input_dir, params):
       <h2>指令延迟与吞吐</h2>
       <p>指令矩阵覆盖整数、FP32/FP64、SFU/MUFU、warp collective、conversion/pack 等 {html.escape(str(len(status_rows)))} 个状态行，其中 {html.escape(str(len(measured_instr)))} 个已经有 measured 状态。多数 looped kernel 的静态 SASS opcode 数不会等于动态 payload 数，因此报告把“opcode evidence”和“strict count match”拆开呈现。</p>
       <p>{html.escape(narrow_convert_note)} 这修正了早期只看 <code>sm_110</code> baseline 时的过度保守判断：Thor 的官方 Blackwell/FP4/FP8 平台能力需要和本机 <code>sm_110a</code> SASS 路径对齐，而不是只用 baseline fallback 结果外推。</p>
+      <p>对开发者最有用的读法是按类别看：整数和 FP32 决定通用 kernel 的主循环成本，SFU/MUFU 决定 transcendental-heavy 组件的瓶颈，conversion/pack 决定低精度数据搬运和 layout transform 的开销，warp collective 决定规约和同步模式的代价。</p>
+      <p>本页没有把所有 46 行逐一展开，因为那会退化成表格复制；完整行在 <code>thor_sm110_params.json</code> 和 <code>manifest.json</code> 中。正文只解释哪些行已经形成结论，哪些行仍需要更好的计时方法。</p>
       <div class="split-list">
         <div>
           <h3>已测代表项</h3>
@@ -555,17 +605,20 @@ def build_paper_html(input_dir, params):
       <h2>issue pipeline 与 warp scheduler</h2>
       <p>issue suite 当前是 bounded slice：包含 single-op saturation、IADD3/FFMA 与 IADD3/MUFU 交错 co-issue，以及 active warp sweep。报告只把 <code>subcore_model.md</code> 中的解释写成 observed/inferred，不直接照搬 SM_120 的 sub-core 映射。</p>
       <p>这个章节的核心价值不是给出最终 scheduler 拆分，而是把可复现实验路径放进仓库：同一 loop 中比较 A、B、A+B 的 cycles，结合 active warp knee 观察资源冲突或 co-issue 迹象。</p>
+      <p>目前的数据足以支撑“存在可观察的 issue/warp 形态差异”，但不足以支撑完整 sub-core 拓扑宣称。下一轮如果要把模型升级，需要控制位、scoreboard 或 profiler 证据与 microbenchmark 同步出现。</p>
     </section>
 
     <section id="memory" class="paper-section">
       <h2>存储层级</h2>
       <p>memory suite 记录了 {html.escape(str(len(memory_rows)))} 行 raw memory evidence，方法类型包括 {html.escape(', '.join(map(str, mem_methods)) or '未记录')}。覆盖 global pointer chase、shared stride、bandwidth、cache operator、UVM/coherence、PMU/perf 可用性和 conservative capacity touch。</p>
       <p>当前 published 页面保留 summary 级证据；完整 raw run 保留在本机 <code>data/raw/</code>。这避免把 16G 本地运行树推到 GitHub，同时仍能用 <code>scripts/run_all.py --suite memory</code> 重建。</p>
+      <p>存储章节最容易被误读成单一带宽数字。实际优化时应先判断访问模式：随机访问受 latency 和 cache behavior 支配，连续访问受 coalescing、cache hint 和 DRAM/NoC 带宽支配，CPU/GPU coherent path 则还包括页表和一致性开销。</p>
     </section>
 
     <section id="async" class="paper-section">
       <h2>Async copy、TMA、Cluster 与 DSMEM</h2>
       <p>async/TMA/cluster suite 从 compile/runtime probe 扩展到 measured slice：<code>cp.async</code>、mbarrier、cluster launch、DSMEM remote access 和 TMA bandwidth 都有 bounded evidence。</p>
+      <p>这些路径的意义在于把数据搬运与计算重叠，但微基准只测孤立部件。真实 kernel 还要考虑 shared memory layout、barrier placement、producer/consumer warp 分工和 occupancy。</p>
       <ul>
         <li>TMA 1D global-to-shared：中位 cycles/operation 约 {html.escape(_fmt_float(tma_cycles, 2))}，SASS 证据为 <code>UTMALDG</code>。</li>
         <li>DSMEM remote shared load：中位 cycles/operation 约 {html.escape(_fmt_float(dsmem_cycles, 2))}，当前 SASS 路径记录为 mapped remote load 的 <code>LD</code> evidence。</li>
@@ -575,6 +628,8 @@ def build_paper_html(input_dir, params):
     <section id="tensorcore" class="paper-section">
       <h2>Tensor Core 与 TCGen05</h2>
       <p>Thor 的 Blackwell Tensor Core 路径不能只用 WMMA API 判断。WMMA probe 给出 FP16/BF16/TF32/INT8 兼容性；FP8、NVFP4、MX/block-scale、sparse 和 FP6 则通过 CUTLASS Blackwell / TCGen05 例程或本地派生 probe 记录。</p>
+      <p>这里最关键的判断是 API 层级：WMMA 只是兼容性探针；Blackwell 上更地道的高性能 MMA API/实现路径是 CUTLASS 走 <code>tcgen05.mma</code> family。当前本机结果中，FP8 对应 <code>UTCQMMA</code>，NVFP4/sparse 对应 <code>UTCOMMA</code>，MX/FP6 派生路径也记录到相应 SASS opcode。</p>
+      <p>因此，早先“FP8 不支持”的说法需要修正为：“WMMA FP8 fragment probe 不可用，但 Thor/Blackwell 的 FP8 Tensor Core 路径已通过 CUTLASS/TCGen05 和 SASS 证据证明可运行”。这也是本文与官方资料比对后的明确结论。</p>
       <p>TCGen05 相关行数：WMMA/feature rows {html.escape(str(len(tensor_rows)))}，CUTLASS rows {html.escape(str(len(cutlass_rows)))}。</p>
       <ul>{_paper_cutlass_rows(cutlass_rows)}</ul>
     </section>
@@ -583,18 +638,28 @@ def build_paper_html(input_dir, params):
       <h2>GEMM / Attention 工作负载含义</h2>
       <p>workload suite 记录 {html.escape(str(len(workload_rows)))} 行，precision 覆盖 {html.escape(', '.join(map(str, workload_precisions)) or '未记录')}。GEMM 行来自 cuBLAS/CUTLASS bounded runs；attention 行包括 QK、softmax max/reduce、exp2/sum、PV 组件和一个自包含 full attention kernel。</p>
       <p>这些行适合解释微架构现象如何影响 GEMM/attention 组件，但不是 FlashAttention、Triton 或 vLLM 的完整生态 benchmark。若上游库不支持 <code>sm_110</code>，应记录为 ecosystem limitation，而不是不可解释地 patch。</p>
+      <p>对 LLM/VLM 推理而言，低精度 Tensor Core、conversion pack/unpack、memory bandwidth 和 SFU softmax 共同决定端到端表现。单独的 GEMM TFLOP/s 很重要，但 attention 组件和数据格式转换也可能成为瓶颈。</p>
     </section>
 
     <section id="power" class="paper-section">
       <h2>功耗、温度与经验模型</h2>
       <p>power suite 记录 {html.escape(str(len(power_rows)))} 个 host-side phase，包含 idle/load/cooldown、active-SM scaling、六类 workload class 和 hwmon rail aggregation。经验模型状态为 <strong>{html.escape(str(power_model.get('status', 'unknown')))}</strong>，模型形式是 <code>{html.escape(str(power_model.get('model', 'not fitted')))}</code>。</p>
       <p>当前拟合使用 <code>{html.escape(str(power_model.get('power_source', 'unknown')))}</code>，估计 <code>P_idle={html.escape(_fmt_float(power_coeffs.get('p_idle_mw'), 2))} mW</code>，<code>alpha_active_sm={html.escape(_fmt_float(power_coeffs.get('alpha_active_sm_mw'), 3))} mW/SM</code>。这是经验模型，不是硬件真相；如果 tegrastats 出现 throttling 或温度字段超过安全阈值，run 应标记 invalid。</p>
+      <p>功耗章节的安全边界优先级高于数据完整性：宁可停止并留下 invalid event，也不能为了补齐曲线而绕过保护。后续 thermal guard 的 run-level invalidation 会把这个规则从文档要求变成 runner 行为。</p>
+    </section>
+
+    <section id="artifact-map" class="paper-section">
+      <h2>可复现工件地图</h2>
+      <p><code>docs/index.html</code> 是面向快速浏览的数据报告；<code>docs/paper.html</code> 是本文这样的中文综述；<code>docs/manifest.json</code> 是发布页使用的证据索引；<code>docs/thor_sm110_params.json</code> 是机器可读参数和摘要。</p>
+      <p><code>reports/thor_sm110_report.md</code> 保留自动生成的 Markdown 报告，适合 diff；<code>reports/requirement_audit.json</code> 和 <code>reports/requirement_audit.md</code> 记录目标完成度和缺口；<code>data/raw/</code> 保存本地完整 run 输出。</p>
+      <p>若要复现实验，优先从 <code>scripts/run_all.py --suite all --arch sm_110a</code> 开始，再按需要缩小到 latency、memory、tensorcore 或 power。若要验证某个结论，先从 params JSON 找 case，再回到 manifest 中对应的 raw artifact 和 SASS manifest。</p>
     </section>
 
     <section id="sm120" class="paper-section">
       <h2>与 SM_120 方法学的关系</h2>
       <p>参考页 <a href="https://zartbot.github.io/micro_arch/nvidia/sm_120/paper.html">Dissecting SM_120 through Microbenchmarking</a> 的价值在方法：用小内核分离 latency/throughput、SASS 验证、issue/co-issue、memory hierarchy 和 Tensor Core 路径。本文借鉴这种组织方式，但所有 Thor 章节只引用本机 evidence。</p>
       <p>因此，诸如 sub-core 划分、pipeline 数量、SM_120 的 cache/TC 行为，都不会被写成 Thor 事实。只有当 Thor benchmark 和 SASS 支持同一结论时，才会在本文提升为实测结论。</p>
+      <p>参考页的优点是把“问题、方法、结果、讨论”连在一起，而不是只堆 CSV。本文采用这种叙事结构，但有意保守：Thor 页面不会复用 SM_120 的数值、pipeline 命名或控制位结论。</p>
     </section>
 
     <section id="limits" class="paper-section">
@@ -612,6 +677,8 @@ def build_paper_html(input_dir, params):
       <h2>参考与可复现入口</h2>
       <ol>
         <li><a href="https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/">NVIDIA Jetson Thor 官方介绍</a></li>
+        <li><a href="https://docs.nvidia.com/cutlass/latest/media/docs/cpp/blackwell_functionality.html">NVIDIA CUTLASS Blackwell SM100 GEMM / TCGen05 文档</a></li>
+        <li><a href="https://docs.nvidia.com/cuda/parallel-thread-execution/contents.html">NVIDIA PTX ISA: TensorCore 5th Generation / tcgen05.mma 条目</a></li>
         <li><a href="https://zartbot.github.io/micro_arch/nvidia/sm_120/paper.html">Dissecting SM_120 through Microbenchmarking 方法参考</a></li>
         <li><a href="manifest.json">本页面使用的 manifest.json</a></li>
         <li><a href="thor_sm110_params.json">机器可读参数 JSON</a></li>
@@ -1065,6 +1132,7 @@ def build_report(input_dir):
     power_rail_rows = manifest.get("power_rail_rows", [])
     power_empirical_model = manifest.get("power_empirical_model", {})
     thermal_guard_events = manifest.get("thermal_guard_events", [])
+    thermal_guard_summary = manifest.get("thermal_guard_summary", {})
 
     lines = ["# Dissecting Jetson Thor SM_110 through Microbenchmarking", ""]
     lines.append("## 0. Executive Summary")
@@ -1358,6 +1426,15 @@ def build_report(input_dir):
                 )
         invalid = sum(1 for event in thermal_guard_events if event.get("valid") is False)
         lines.append(f"- thermal guard events: {len(thermal_guard_events)}; invalid phases: {invalid}.")
+        if thermal_guard_summary:
+            lines.append(
+                "- thermal guard summary: "
+                f"enforced={thermal_guard_summary.get('enforced')}, "
+                f"run_valid={thermal_guard_summary.get('valid')}, "
+                f"stopped_early={thermal_guard_summary.get('stopped_early')}."
+            )
+            if thermal_guard_summary.get("stop_reason"):
+                lines.append(f"- thermal guard stop reason: {thermal_guard_summary.get('stop_reason')}.")
         if power_empirical_model.get("status") == "fit" and power_rail_rows:
             lines.append(
                 "- This is a bounded empirical power-model slice; coefficients are empirical and not hardware truth.\n"

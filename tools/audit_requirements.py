@@ -189,6 +189,7 @@ def audit_repository(root=ROOT):
     power_rail_rows = manifest.get("power_rail_rows", [])
     power_empirical_model = manifest.get("power_empirical_model", {})
     thermal_guard_events = manifest.get("thermal_guard_events", [])
+    thermal_guard_summary = manifest.get("thermal_guard_summary", {})
     strict_sass = [row for row in benchmarks if row.get("valid_sass") is True]
     opcode_present = [row for row in benchmarks if row.get("sass_opcode_present") is True]
     latency_rows = [row for row in benchmarks if row.get("method") == "dependent_chain" or "latency" in row.get("case", "")]
@@ -484,6 +485,13 @@ def audit_repository(root=ROOT):
     if thermal_guard_events:
         invalid = sum(1 for event in thermal_guard_events if event.get("valid") is False)
         power_evidence.append(f"{len(thermal_guard_events)} thermal guard events recorded, {invalid} invalid")
+    if thermal_guard_summary:
+        power_evidence.append(
+            "thermal guard summary recorded "
+            f"(enforced={thermal_guard_summary.get('enforced')}, "
+            f"valid={thermal_guard_summary.get('valid')}, "
+            f"stopped_early={thermal_guard_summary.get('stopped_early')})"
+        )
     if active_sm_rows:
         power_evidence.append(
             f"{len(active_sm_rows)} active-SM scaling rows recorded across {len(active_sm_points)} active-SM counts"
@@ -926,6 +934,13 @@ def audit_repository(root=ROOT):
             }
 
     scaffold_missing = [path for path in required_scaffold_paths() if not exists(root, path)]
+    timing_gaps = [
+        "Only smoke cases are measured; full generated case matrix is pending",
+    ]
+    if not thermal_guard_summary.get("enforced"):
+        timing_gaps.append(
+            "Thermal throttling invalidation is documented but not enforced in runner logic"
+        )
     items = [
         item(
             "repo_scaffold",
@@ -1011,10 +1026,7 @@ def audit_repository(root=ROOT):
                 f"{len(benchmarks)} benchmark summary rows in {evidence_run}",
                 "summaries include min, median, p05/p95, stdev, and outlier_count",
             ],
-            gaps=[
-                "Only smoke cases are measured; full generated case matrix is pending",
-                "Thermal throttling invalidation is documented but not enforced in runner logic",
-            ],
+            gaps=timing_gaps,
         ),
         item(
             "sass_validation",

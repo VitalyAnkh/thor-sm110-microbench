@@ -3176,9 +3176,85 @@ def _summarize_power_phase(phase, records, rail_rows, load_result, available, no
         "gpu_temp_c_max": gpu_temp,
         "threshold_c": threshold_c,
         "throttling_observed": throttling,
+        "over_temp_observed": over_temp,
         "notes": row["notes"],
     }
     return row, event
+
+
+def _thermal_guard_invalid(event):
+    return event.get("event") == "thermal_guard" and event.get("valid") is False
+
+
+def _thermal_guard_stop_reason(event):
+    phase = event.get("phase", "unknown")
+    reasons = []
+    if event.get("throttling_observed"):
+        reasons.append("throttling observed")
+    threshold = event.get("threshold_c")
+    temp = event.get("gpu_temp_c_max")
+    if isinstance(temp, (int, float)) and isinstance(threshold, (int, float)) and temp >= threshold:
+        reasons.append(f"gpu_temp_c_max {temp} >= threshold_c {threshold}")
+    if not reasons:
+        reasons.append("thermal guard event marked invalid")
+    return f"thermal guard invalidated {phase}: {'; '.join(reasons)}"
+
+
+def _thermal_guard_stop_event(event):
+    return {
+        "event": "thermal_guard_stop",
+        "phase": event.get("phase", "unknown"),
+        "valid": False,
+        "stopped_early": True,
+        "reason": _thermal_guard_stop_reason(event),
+        "gpu_temp_c_max": event.get("gpu_temp_c_max", ""),
+        "threshold_c": event.get("threshold_c", ""),
+        "throttling_observed": bool(event.get("throttling_observed")),
+        "over_temp_observed": bool(event.get("over_temp_observed")),
+    }
+
+
+def summarize_thermal_guard_events(events):
+    guard_events = [event for event in events if event.get("event") == "thermal_guard"]
+    invalid_events = [event for event in guard_events if event.get("valid") is False]
+    stop_events = [event for event in events if event.get("event") == "thermal_guard_stop"]
+    temps = [
+        event.get("gpu_temp_c_max")
+        for event in guard_events
+        if isinstance(event.get("gpu_temp_c_max"), (int, float))
+    ]
+    thresholds = [
+        event.get("threshold_c")
+        for event in guard_events
+        if isinstance(event.get("threshold_c"), (int, float))
+    ]
+    invalid_phases = []
+    for event in invalid_events:
+        phase = event.get("phase")
+        if phase and phase not in invalid_phases:
+            invalid_phases.append(phase)
+    over_temp = any(bool(event.get("over_temp_observed")) for event in invalid_events)
+    if not over_temp:
+        over_temp = any(
+            isinstance(event.get("gpu_temp_c_max"), (int, float))
+            and isinstance(event.get("threshold_c"), (int, float))
+            and event.get("gpu_temp_c_max") >= event.get("threshold_c")
+            for event in invalid_events
+        )
+    return {
+        "enforced": True,
+        "valid": not invalid_events,
+        "event_count": len(guard_events),
+        "total_event_count": len(events),
+        "invalid_event_count": len(invalid_events),
+        "invalid_phases": invalid_phases,
+        "gpu_temp_c_max": max(temps) if temps else "",
+        "threshold_c": max(thresholds) if thresholds else "",
+        "throttling_observed": any(bool(event.get("throttling_observed")) for event in invalid_events),
+        "over_temp_observed": over_temp,
+        "stopped_early": bool(stop_events),
+        "stop_reason": stop_events[-1].get("reason", "") if stop_events else "",
+    }
 
 
 def _power_probe_metadata(path):
@@ -3422,6 +3498,9 @@ def collect_power_model_rows(output_dir, build_result, selected_arch, reps):
         rows.append(row)
         events.append(event)
         rail_rows.extend(phase_rail_rows)
+        if _thermal_guard_invalid(event):
+            events.append(_thermal_guard_stop_event(event))
+            break
     return rows, events, rail_rows
 
 
@@ -3604,6 +3683,7 @@ def create_manifest(args, output_dir, toolchain, selected_arch, fallback, probes
     power_active_sm_rows = _power_probe_rows(all_records)
     power_artifacts = {}
     power_empirical_model = fit_power_empirical_model(power_model_rows)
+    thermal_guard_summary = summarize_thermal_guard_events(thermal_guard_events)
     if suite_has_power_artifacts(suite_scaffold):
         power_artifacts = write_power_artifacts(
             output_dir,
@@ -3684,6 +3764,7 @@ def create_manifest(args, output_dir, toolchain, selected_arch, fallback, probes
         "power_rail_rows": power_rail_rows,
         "power_empirical_model": power_empirical_model,
         "thermal_guard_events": thermal_guard_events,
+        "thermal_guard_summary": thermal_guard_summary,
         "workload_gemm_attention": workload_artifacts,
         "workload_gemm_attention_rows": workload_rows,
         "instruction_compile_probes": instruction_compile_probes,
@@ -3713,7 +3794,7 @@ def write_reports(output_dir):
     params_path = ROOT / "reports" / "thor_sm110_params.json"
     web_dir = ROOT / "docs"
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(report + "\n")
+    report_path.write_text(report.rstrip() + "\n")
     params_path.write_text(json.dumps(params, indent=2, sort_keys=True) + "\n")
     write_web_report(output_dir, web_dir, report, params)
     return report_path, params_path, web_dir

@@ -1327,6 +1327,124 @@ class RunAllSassAnnotationTests(unittest.TestCase):
         self.assertIn("sfu", empirical["coefficients"]["beta_workload_mw"])
         self.assertIn('"thermal_guard"', guard)
 
+    def test_collect_power_model_rows_stops_after_invalid_thermal_guard_event(self):
+        mod = load_module("scripts/run_all.py", "run_all_power_guard_stop")
+        original_collect = mod._collect_tegrastats_phase
+        original_executable_path = mod.executable_path
+        calls = []
+
+        def fake_executable_path(build_dir, target):
+            return pathlib.Path("/tmp") / target
+
+        def fake_collect(output_dir, phase, duration_sec, command=None, phase_metadata=None):
+            calls.append(phase)
+            valid = phase != "load_probe"
+            row = {
+                "phase": phase,
+                "valid": valid,
+                "gpu_temp_c_max": 92.0 if not valid else 48.0,
+            }
+            event = {
+                "event": "thermal_guard",
+                "phase": phase,
+                "valid": valid,
+                "gpu_temp_c_max": row["gpu_temp_c_max"],
+                "threshold_c": 85.0,
+                "throttling_observed": not valid,
+            }
+            return row, event, []
+
+        mod._collect_tegrastats_phase = fake_collect
+        mod.executable_path = fake_executable_path
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                rows, events, rail_rows = mod.collect_power_model_rows(
+                    pathlib.Path(tmp),
+                    {"build_dir": "/tmp/build"},
+                    "sm_110a",
+                    3,
+                )
+        finally:
+            mod._collect_tegrastats_phase = original_collect
+            mod.executable_path = original_executable_path
+
+        self.assertEqual(calls, ["idle_baseline", "load_probe"])
+        self.assertEqual([row["phase"] for row in rows], ["idle_baseline", "load_probe"])
+        self.assertEqual(rail_rows, [])
+        self.assertEqual(events[-1]["event"], "thermal_guard_stop")
+        self.assertFalse(events[-1]["valid"])
+        self.assertTrue(events[-1]["stopped_early"])
+        self.assertIn("load_probe", events[-1]["reason"])
+
+    def test_create_manifest_records_thermal_guard_run_summary(self):
+        mod = load_module("scripts/run_all.py", "run_all_thermal_guard_summary")
+
+        class Args:
+            suite = "power"
+            arch = "sm_110a"
+            reps = 3
+            dry_run = False
+
+        events = [
+            {
+                "event": "thermal_guard",
+                "phase": "idle_baseline",
+                "valid": True,
+                "gpu_temp_c_max": 45.0,
+                "threshold_c": 85.0,
+                "throttling_observed": False,
+            },
+            {
+                "event": "thermal_guard",
+                "phase": "load_probe",
+                "valid": False,
+                "gpu_temp_c_max": 92.0,
+                "threshold_c": 85.0,
+                "throttling_observed": True,
+            },
+            {
+                "event": "thermal_guard_stop",
+                "phase": "load_probe",
+                "valid": False,
+                "stopped_early": True,
+                "reason": "thermal guard invalidated load_probe",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            output_dir = pathlib.Path(tmp)
+            manifest = mod.create_manifest(
+                Args(),
+                output_dir,
+                {},
+                "sm_110a",
+                False,
+                {"sm_110a": {"supported": True}},
+                {"available": False, "build_required": False},
+                [],
+                [],
+                [
+                    {
+                        "suite": "power",
+                        "status": "implemented_probe_slice",
+                        "targets": [],
+                        "planned_outputs": ["power_model.csv", "thermal_guard_log.jsonl"],
+                    }
+                ],
+                False,
+                [],
+                power_model_rows=[{"phase": "load_probe", "valid": False}],
+                thermal_guard_events=events,
+            )
+
+        summary = manifest["thermal_guard_summary"]
+        self.assertTrue(summary["enforced"])
+        self.assertFalse(summary["valid"])
+        self.assertTrue(summary["stopped_early"])
+        self.assertEqual(summary["invalid_event_count"], 1)
+        self.assertEqual(summary["invalid_phases"], ["load_probe"])
+        self.assertTrue(summary["throttling_observed"])
+        self.assertTrue(summary["over_temp_observed"])
+
 
 class ToolchainCaptureTests(unittest.TestCase):
     def test_choose_arch_records_sm_and_compute_only_probe_results(self):
@@ -3171,6 +3289,17 @@ class ReportTests(unittest.TestCase):
             manifest["thermal_guard_events"] = [
                 {"event": "thermal_guard", "phase": "load_probe", "valid": True}
             ]
+            manifest["thermal_guard_summary"] = {
+                "enforced": True,
+                "valid": True,
+                "event_count": 1,
+                "invalid_event_count": 0,
+                "invalid_phases": [],
+                "throttling_observed": False,
+                "over_temp_observed": False,
+                "stopped_early": False,
+                "stop_reason": "",
+            }
             manifest["power_rail_rows"] = [
                 {
                     "phase": "idle_baseline",
@@ -3216,9 +3345,12 @@ class ReportTests(unittest.TestCase):
         self.assertIn("empirical power model status: fit", report)
         self.assertIn("power workload classes: 2", report)
         self.assertIn("thermal guard events: 1", report)
+        self.assertIn("thermal guard summary: enforced=True, run_valid=True, stopped_early=False", report)
         self.assertEqual(params["power_model"]["power_model"], "power_model.csv")
         self.assertEqual(params["power_model"]["active_sm_scaling"], "power_active_sm_scaling.csv")
         self.assertEqual(params["power_model"]["rail_aggregation"], "power_rail_aggregation.csv")
+        self.assertTrue(params["thermal_guard_summary"]["enforced"])
+        self.assertTrue(params["thermal_guard_summary"]["valid"])
         self.assertEqual(params["power_active_sm_rows"][0]["case"], "power_active_sm_alu_blocks_1")
         self.assertEqual(params["power_rail_rows"][0]["rail_label"], "VDD_GPU")
         self.assertEqual(params["power_empirical_model"]["status"], "fit")
@@ -3265,6 +3397,16 @@ class ReportTests(unittest.TestCase):
             self.assertIn("功耗、温度与经验模型", paper)
             self.assertIn("CUDA samples deviceQuery", paper)
             self.assertIn("Jetson Thor", paper)
+            self.assertGreaterEqual(paper.count('<section id="'), 16)
+            self.assertGreaterEqual(paper.count("<p>"), 45)
+            self.assertIn("核心结论", paper)
+            self.assertIn("官方规格与本机证据的对齐", paper)
+            self.assertIn("tcgen05.mma", paper)
+            self.assertIn("WMMA 只是兼容性探针", paper)
+            self.assertIn("FP8 不应再被判为 Thor 不支持", paper)
+            self.assertIn("读法建议", paper)
+            self.assertIn("微基准不是结论本身", paper)
+            self.assertIn("Blackwell 第五代 Tensor Core", paper)
             self.assertFalse((web_dir / "thor_sm110_report.md").read_bytes().endswith(b"\n\n"))
 
     def test_make_report_cli_writes_report_without_extra_blank_line(self):
@@ -3292,6 +3434,25 @@ class ReportTests(unittest.TestCase):
             )
 
             self.assertFalse(report.read_bytes().endswith(b"\n\n"))
+
+    def test_write_reports_writes_report_without_extra_blank_line(self):
+        mod = load_module("scripts/run_all.py", "run_all_write_reports_eof")
+        with tempfile.TemporaryDirectory() as tmp:
+            temp_root = pathlib.Path(tmp)
+            input_dir = temp_root / "run"
+            input_dir.mkdir()
+            (input_dir / "manifest.json").write_text(json.dumps(self.sample_manifest()))
+            original_root = mod.ROOT
+            mod.ROOT = temp_root
+            try:
+                report_path, params_path, web_dir = mod.write_reports(input_dir)
+            finally:
+                mod.ROOT = original_root
+
+            self.assertTrue(params_path.exists())
+            self.assertTrue((web_dir / "thor_sm110_report.md").exists())
+            self.assertFalse(report_path.read_bytes().endswith(b"\n\n"))
+            self.assertFalse((web_dir / "thor_sm110_report.md").read_bytes().endswith(b"\n\n"))
 
 
 class RequirementAuditTests(unittest.TestCase):
@@ -4036,7 +4197,14 @@ class RequirementAuditTests(unittest.TestCase):
             run.mkdir(parents=True)
             manifest = {
                 "device": {"name": "NVIDIA Thor"},
-                "benchmarks": [],
+                "benchmarks": [
+                    {
+                        "case": "iadd3_dep_chain",
+                        "method": "dependent_chain",
+                        "cycles_min": 10,
+                        "cycles_median": 12,
+                    }
+                ],
                 "suite_scaffold": [
                     {"suite": "power", "status": "implemented_probe_slice"}
                 ],
@@ -4136,6 +4304,17 @@ class RequirementAuditTests(unittest.TestCase):
                 "thermal_guard_events": [
                     {"event": "thermal_guard", "phase": "load_probe", "valid": True}
                 ],
+                "thermal_guard_summary": {
+                    "enforced": True,
+                    "valid": True,
+                    "event_count": 1,
+                    "invalid_event_count": 0,
+                    "invalid_phases": [],
+                    "throttling_observed": False,
+                    "over_temp_observed": False,
+                    "stopped_early": False,
+                    "stop_reason": "",
+                },
                 "power_rail_rows": [
                     {
                         "phase": "idle_baseline",
@@ -4191,6 +4370,8 @@ class RequirementAuditTests(unittest.TestCase):
         self.assertFalse(any("Broader ALU/SFU/LDST" in gap for gap in power["gaps"]))
         self.assertFalse(any("Full rail aggregation" in gap for gap in power["gaps"]))
         self.assertFalse(any("Empirical model fitting" in gap for gap in power["gaps"]))
+        timing = {item["id"]: item for item in audit["items"]}["timing_statistics"]
+        self.assertFalse(any("Thermal throttling invalidation" in gap for gap in timing["gaps"]))
 
     def test_audit_recognizes_workload_artifacts(self):
         mod = load_module("tools/audit_requirements.py", "audit_requirements_workload")

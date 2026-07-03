@@ -3,7 +3,7 @@
     "achieved": false,
     "reason": "Scaffold, smoke evidence, SASS/web reports, latency/issue/async slices, and workload GEMM/attention slice are present, but most full research suites remain partial."
   },
-  "created_at": "2026-07-03T08:26:19+00:00",
+  "created_at": "2026-07-03T09:37:30+00:00",
   "items": [
     {
       "evidence": [
@@ -37,7 +37,7 @@
     },
     {
       "evidence": [
-        "data/raw/phase42_all_sm110a_convert_20260703_161245/manifest.json reports device NVIDIA Thor",
+        "data/raw/phase43_all_thermal_guard_20260703_172258/manifest.json reports device NVIDIA Thor",
         "toolchain.json captured nvcc/ptxas/cuobjdump/nvdisasm/nvidia-smi",
         "ldd captured for 5 key binaries",
         "CUDA samples deviceQuery raw stdout captured (cuda_samples_deviceQuery_stdout.txt)"
@@ -64,12 +64,11 @@
     },
     {
       "evidence": [
-        "344 benchmark summary rows in data/raw/phase42_all_sm110a_convert_20260703_161245/manifest.json",
+        "344 benchmark summary rows in data/raw/phase43_all_thermal_guard_20260703_172258/manifest.json",
         "summaries include min, median, p05/p95, stdev, and outlier_count"
       ],
       "gaps": [
-        "Only smoke cases are measured; full generated case matrix is pending",
-        "Thermal throttling invalidation is documented but not enforced in runner logic"
+        "Only smoke cases are measured; full generated case matrix is pending"
       ],
       "id": "timing_statistics",
       "next_steps": [],
@@ -217,6 +216,7 @@
         "power_model.csv generated",
         "thermal guard log generated",
         "12 thermal guard events recorded, 0 invalid",
+        "thermal guard summary recorded (enforced=True, valid=True, stopped_early=False)",
         "300 active-SM scaling rows recorded across 3 active-SM counts",
         "600 workload-class power rows recorded across 6 classes",
         "power_active_sm_scaling.csv generated",
@@ -296,7 +296,7 @@
       "title": "Unsafe SASS/control-code experiment quarantine"
     }
   ],
-  "latest_manifest": "data/raw/phase42_all_sm110a_convert_20260703_161245/manifest.json",
+  "latest_manifest": "data/raw/phase43_all_thermal_guard_20260703_172258/manifest.json",
   "next_measured_suite": {
     "first_slice": "Revisit residual rows (INT32_DIV, INT64_DIV, P2R) only if a native opcode or architecture-specific timing method is found.",
     "reason": "latency residual rows have runtime probe evidence but no observed native opcode evidence; revisit them only when a native opcode or architecture-specific timing method is found.",

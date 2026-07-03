@@ -1,7 +1,7 @@
 [
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/timer_calibration.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/timer_calibration.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 88,
@@ -472,7 +472,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/instruction_latency.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/instruction_latency.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 48,
@@ -8907,7 +8907,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/shared_latency.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/shared_latency.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 120,
@@ -9556,7 +9556,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/pointer_chase.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/pointer_chase.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 64,
@@ -9912,7 +9912,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/tensorcore_probe.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/tensorcore_probe.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 104,
@@ -12244,7 +12244,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/instruction_throughput.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/instruction_throughput.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 568,
@@ -162010,7 +162010,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/issue_pipeline.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/issue_pipeline.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 80,
@@ -164134,7 +164134,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/memory_bandwidth.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/memory_bandwidth.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 56,
@@ -165411,7 +165411,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/memory_cache_ops.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/memory_cache_ops.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 64,
@@ -167075,7 +167075,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/memory_uvm_coherence.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/memory_uvm_coherence.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 56,
@@ -167655,7 +167655,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/memory_capacity_probe.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/memory_capacity_probe.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 56,
@@ -167968,7 +167968,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/async_copy_sweep.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/async_copy_sweep.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 528,
@@ -180524,7 +180524,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/async_mbarrier_cluster.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/async_mbarrier_cluster.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 24,
@@ -181745,7 +181745,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/async_dsmem_remote.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/async_dsmem_remote.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 160,
@@ -182591,7 +182591,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/async_tma_bandwidth.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/async_tma_bandwidth.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 160,
@@ -183454,7 +183454,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/power_active_sm.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/power_active_sm.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 168,
@@ -187369,7 +187369,7 @@
   },
   {
     "available": true,
-    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase42_all_sm110a_convert_20260703_161245/sass/workload_gemm_attention.cuobjdump.sass",
+    "cuobjdump": "/home/vitalyr/dev/arch/dissect_thor/thor-sm110-microbench/data/raw/phase43_all_thermal_guard_20260703_172258/sass/workload_gemm_attention.cuobjdump.sass",
     "entries": [
       {
         "instruction_count": 768,
