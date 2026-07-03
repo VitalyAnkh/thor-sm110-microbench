@@ -276,13 +276,19 @@ REQUIRED_INSTRUCTION_FORMS = [
         "category": "conversion_pack",
         "instruction": "FP4_CONVERT",
         "case_fragments": ["fp4_convert"],
-        "sass_opcodes": [],
+        "sass_opcodes": ["F2FP"],
+        "notes": [
+            "sm_110a native narrow-conversion probes lower FP4 e2m1 packing to F2FP; sm_110 baseline probes may still compile without an observed F2FP opcode."
+        ],
     },
     {
         "category": "conversion_pack",
         "instruction": "FP6_CONVERT",
         "case_fragments": ["fp6_convert"],
-        "sass_opcodes": [],
+        "sass_opcodes": ["F2FP"],
+        "notes": [
+            "sm_110a native narrow-conversion probes lower FP6 e3m2 packing to F2FP; sm_110 baseline probes may still compile without an observed F2FP opcode."
+        ],
     },
     {
         "category": "conversion_pack",

@@ -3,7 +3,7 @@
     "achieved": false,
     "reason": "Scaffold, smoke evidence, SASS/web reports, latency/issue/async slices, and workload GEMM/attention slice are present, but most full research suites remain partial."
   },
-  "created_at": "2026-07-03T07:21:03+00:00",
+  "created_at": "2026-07-03T08:26:19+00:00",
   "items": [
     {
       "evidence": [
@@ -37,7 +37,7 @@
     },
     {
       "evidence": [
-        "data/raw/phase39_all_devicequery_20260703_141926/manifest.json reports device NVIDIA Thor",
+        "data/raw/phase42_all_sm110a_convert_20260703_161245/manifest.json reports device NVIDIA Thor",
         "toolchain.json captured nvcc/ptxas/cuobjdump/nvdisasm/nvidia-smi",
         "ldd captured for 5 key binaries",
         "CUDA samples deviceQuery raw stdout captured (cuda_samples_deviceQuery_stdout.txt)"
@@ -64,7 +64,7 @@
     },
     {
       "evidence": [
-        "326 benchmark summary rows in data/raw/phase39_all_devicequery_20260703_141926/manifest.json",
+        "344 benchmark summary rows in data/raw/phase42_all_sm110a_convert_20260703_161245/manifest.json",
         "summaries include min, median, p05/p95, stdev, and outlier_count"
       ],
       "gaps": [
@@ -78,7 +78,7 @@
     },
     {
       "evidence": [
-        "326 rows have opcode evidence",
+        "344 rows have opcode evidence",
         "1 rows have strict SASS count matches",
         "data/processed/sass_manifest.json exists"
       ],
@@ -95,17 +95,17 @@
     {
       "evidence": [
         "33 dependent-chain latency rows exist",
-        "235 BRA/DADD/DFMA/DMUL/F2FP/FADD/FFMA/FLO/FMUL/IADD3/IDP/IMAD/ISETP/LDGSTS/LOP3/MATCH/MUFU/POPC/PRMT/REDUX/S2UR/SEL/SHF/SHFL/VOTE ILP throughput rows exist",
+        "253 BRA/DADD/DFMA/DMUL/F2FP/FADD/FFMA/FLO/FMUL/IADD3/IDP/IMAD/ISETP/LDGSTS/LOP3/MATCH/MUFU/POPC/PRMT/REDUX/S2UR/SEL/SHF/SHFL/VOTE ILP throughput rows exist",
         "40 instruction compile probe rows recorded",
         "46 instruction matrix status rows recorded",
-        "40 instruction status rows are measured",
+        "43 instruction status rows are measured",
         "0 instruction status rows are compile-supported only",
-        "6 instruction status rows are runtime-supported only",
+        "3 instruction status rows are runtime-supported only",
         "0 instruction status rows are unsupported by compile probe"
       ],
       "gaps": [
         "Compile/runtime probe coverage now exists for every instruction status row",
-        "Residual runtime-supported-only forms currently lack observed native SASS opcode evidence or lower through helper/software paths: INT32_DIV, INT64_DIV, P2R, FP4_CONVERT, FP6_CONVERT, MX_CONVERT"
+        "Residual runtime-supported-only forms currently lack observed native SASS opcode evidence or lower through helper/software paths: INT32_DIV, INT64_DIV, P2R"
       ],
       "id": "full_latency_throughput",
       "next_steps": [
@@ -296,9 +296,9 @@
       "title": "Unsafe SASS/control-code experiment quarantine"
     }
   ],
-  "latest_manifest": "data/raw/phase39_all_devicequery_20260703_141926/manifest.json",
+  "latest_manifest": "data/raw/phase42_all_sm110a_convert_20260703_161245/manifest.json",
   "next_measured_suite": {
-    "first_slice": "Revisit residual division, P2R, FP4/FP6, and MX rows only if a native opcode or architecture-specific timing method is found.",
+    "first_slice": "Revisit residual rows (INT32_DIV, INT64_DIV, P2R) only if a native opcode or architecture-specific timing method is found.",
     "reason": "latency residual rows have runtime probe evidence but no observed native opcode evidence; revisit them only when a native opcode or architecture-specific timing method is found.",
     "suite": "latency"
   },

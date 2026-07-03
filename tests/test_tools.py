@@ -166,12 +166,13 @@ class RunAllSassAnnotationTests(unittest.TestCase):
             ("fp32_bf16", "F2FP"),
             ("fp8_pack", "F2FP"),
             ("fp8_unpack", "F2FP"),
+            ("fp4_convert", "F2FP"),
+            ("fp6_convert", "F2FP"),
+            ("mx_convert", "F2FP"),
         ]:
             self.assertIn(f"{prefix}_ilp1_throughput", mod.SASS_VALIDATION_RULES)
             self.assertIn(f"{prefix}_ilp32_throughput", mod.SASS_VALIDATION_RULES)
             self.assertEqual(mod.SASS_VALIDATION_RULES[f"{prefix}_ilp32_throughput"]["opcode"], opcode)
-        self.assertNotIn("mx_convert_ilp1_throughput", mod.SASS_VALIDATION_RULES)
-        self.assertNotIn("mx_convert_ilp32_throughput", mod.SASS_VALIDATION_RULES)
         for case, opcode in [
             ("issue_iadd3_ilp8_saturation", "IADD3"),
             ("issue_ffma_ilp8_saturation", "FFMA"),
@@ -2275,6 +2276,42 @@ class InstructionMatrixStatusTests(unittest.TestCase):
             self.assertEqual(by_instruction[instruction]["status"], "measured")
             self.assertEqual(by_instruction[instruction]["latency_status"], "compile_probe_pending")
             self.assertEqual(by_instruction[instruction]["throughput_status"], "measured")
+
+    def test_status_matrix_marks_phase42_sm110a_narrow_conversion_throughput_measurements(self):
+        mod = load_module("tools/instruction_matrix_status.py", "instruction_matrix_status_phase42_convert")
+        rows = mod.build_instruction_matrix_status(
+            [
+                {
+                    "case": "fp4_convert_ilp32_throughput",
+                    "method": "ilp_throughput",
+                    "arch": "sm_110a",
+                    "sass_expected_opcode": "F2FP",
+                    "sass_opcode_present": True,
+                },
+                {
+                    "case": "fp6_convert_ilp32_throughput",
+                    "method": "ilp_throughput",
+                    "arch": "sm_110a",
+                    "sass_expected_opcode": "F2FP",
+                    "sass_opcode_present": True,
+                },
+                {
+                    "case": "mx_convert_ilp32_throughput",
+                    "method": "ilp_throughput",
+                    "arch": "sm_110a",
+                    "sass_expected_opcode": "F2FP",
+                    "sass_opcode_present": True,
+                },
+            ]
+        )
+        by_instruction = {row["instruction"]: row for row in rows}
+
+        for instruction in ["FP4_CONVERT", "FP6_CONVERT", "MX_CONVERT"]:
+            self.assertEqual(by_instruction[instruction]["status"], "measured")
+            self.assertEqual(by_instruction[instruction]["latency_status"], "compile_probe_pending")
+            self.assertEqual(by_instruction[instruction]["throughput_status"], "measured")
+            self.assertEqual(by_instruction[instruction]["sass_opcodes"], ["F2FP"])
+            self.assertTrue(by_instruction[instruction]["sass_opcode_present"])
 
     def test_status_matrix_marks_phase11_scalar_simd_measurements(self):
         mod = load_module("tools/instruction_matrix_status.py", "instruction_matrix_status_phase11_scalar_simd")

@@ -450,6 +450,9 @@ for _ilp in [1, 2, 4, 8, 16, 32]:
         ("fp32_bf16", "F2FP"),
         ("fp8_pack", "F2FP"),
         ("fp8_unpack", "F2FP"),
+        ("fp4_convert", "F2FP"),
+        ("fp6_convert", "F2FP"),
+        ("mx_convert", "F2FP"),
         ("s2r", "S2UR"),
         ("bra", "BRA"),
     ]:

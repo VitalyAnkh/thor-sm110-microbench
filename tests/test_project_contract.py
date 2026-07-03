@@ -188,6 +188,18 @@ class ProjectContractTests(unittest.TestCase):
         self.assertIn("mufu_ex2_ilp32_throughput", source)
         self.assertIn("__launch_bounds__(32, 1)", source)
 
+    def test_phase42_sm110a_narrow_conversion_throughput_cases_declared(self):
+        source = (ROOT / "src/04_instruction_throughput/instruction_throughput.cu").read_text()
+        run_all = (ROOT / "scripts/run_all.py").read_text()
+        status_source = (ROOT / "tools/instruction_matrix_status.py").read_text()
+
+        for opcode in ["fp4_convert", "fp6_convert", "mx_convert"]:
+            self.assertIn(f"{opcode}_ilp1_throughput", source)
+            self.assertIn(f"{opcode}_ilp32_throughput", source)
+            self.assertIn(f'("{opcode}", "F2FP")', run_all)
+        self.assertIn('instruction": "FP4_CONVERT"', status_source)
+        self.assertIn('"sass_opcodes": ["F2FP"]', status_source)
+
     def test_phase16_integer_alias_latency_throughput_cases_declared(self):
         latency_source = (ROOT / "src/03_instruction_latency/instruction_latency.cu").read_text()
         throughput_source = (ROOT / "src/04_instruction_throughput/instruction_throughput.cu").read_text()
@@ -267,16 +279,17 @@ class ProjectContractTests(unittest.TestCase):
         self.assertNotIn("mov.u32 lane, %%laneid", latency_source)
         self.assertNotIn("mov.u32 lane, %%laneid", throughput_source)
 
-    def test_phase22_keeps_mx_convert_out_of_sm110_throughput_cases(self):
+    def test_phase22_keeps_mx_convert_out_of_sm110_baseline_results(self):
         throughput_source = (ROOT / "src/04_instruction_throughput/instruction_throughput.cu").read_text()
         run_all = (ROOT / "scripts/run_all.py").read_text()
 
-        self.assertNotIn("mx_convert_ilp1_throughput", throughput_source)
-        self.assertNotIn("mx_convert_ilp32_throughput", throughput_source)
-        self.assertNotIn("ConvertOp::kMxConvert", throughput_source)
-        self.assertNotIn("run_mx_convert(out, config);", throughput_source)
+        self.assertIn("mx_convert_ilp1_throughput", throughput_source)
+        self.assertIn("mx_convert_ilp32_throughput", throughput_source)
+        self.assertIn("ConvertOp::kMxConvert", throughput_source)
+        self.assertIn('if (config.arch == "sm_110a")', throughput_source)
+        self.assertIn("run_mx_convert(out, config);", throughput_source)
         self.assertNotIn('("mx_convert", "F2F")', run_all)
-        self.assertNotIn('("mx_convert", "F2FP")', run_all)
+        self.assertIn('("mx_convert", "F2FP")', run_all)
 
     def test_sel_throughput_predicate_depends_on_lane_register(self):
         source = (ROOT / "src/04_instruction_throughput/instruction_throughput.cu").read_text()

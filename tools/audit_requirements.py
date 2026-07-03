@@ -597,8 +597,9 @@ def audit_repository(root=ROOT):
                 "latency residual rows have runtime probe evidence but no observed native opcode evidence; "
                 "revisit them only when a native opcode or architecture-specific timing method is found."
             )
+            residual_label = instruction_names(residual_runtime_instruction_rows)
             next_latency_first_slice = (
-                "Revisit residual division, P2R, FP4/FP6, and MX rows only if a native opcode or "
+                f"Revisit residual rows ({residual_label}) only if a native opcode or "
                 "architecture-specific timing method is found."
             )
             latency_has_actionable_next_step = False

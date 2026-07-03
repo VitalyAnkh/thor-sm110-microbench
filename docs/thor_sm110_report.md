@@ -86,19 +86,19 @@
 | global_pointer_chase_16kb_stride512b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_16kb_stride512b |
 | global_pointer_chase_16kb_stride1024b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_16kb_stride1024b |
 | global_pointer_chase_16kb_stride4096b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_16kb_stride4096b |
-| global_pointer_chase_256kb_stride32b | 189179.0 | 246386.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride32b |
-| global_pointer_chase_256kb_stride64b | 218485.0 | 247483.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride64b |
-| global_pointer_chase_256kb_stride128b | 191576.0 | 224322.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride128b |
+| global_pointer_chase_256kb_stride32b | 189232.0 | 246379.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride32b |
+| global_pointer_chase_256kb_stride64b | 218467.0 | 247453.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride64b |
+| global_pointer_chase_256kb_stride128b | 181737.0 | 212469.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride128b |
 | global_pointer_chase_256kb_stride256b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride256b |
 | global_pointer_chase_256kb_stride512b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride512b |
 | global_pointer_chase_256kb_stride1024b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride1024b |
 | global_pointer_chase_256kb_stride4096b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_256kb_stride4096b |
-| global_pointer_chase_4096kb_stride32b | 260244.0 | 260314.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride32b |
-| global_pointer_chase_4096kb_stride64b | 261474.0 | 261515.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride64b |
-| global_pointer_chase_4096kb_stride128b | 263821.0 | 263848.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride128b |
-| global_pointer_chase_4096kb_stride256b | 263843.0 | 263877.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride256b |
-| global_pointer_chase_4096kb_stride512b | 263837.0 | 263877.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride512b |
-| global_pointer_chase_4096kb_stride1024b | 263908.0 | 263939.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride1024b |
+| global_pointer_chase_4096kb_stride32b | 258963.0 | 259113.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride32b |
+| global_pointer_chase_4096kb_stride64b | 261490.0 | 261516.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride64b |
+| global_pointer_chase_4096kb_stride128b | 263937.0 | 263971.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride128b |
+| global_pointer_chase_4096kb_stride256b | 263902.0 | 263938.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride256b |
+| global_pointer_chase_4096kb_stride512b | 263962.0 | 263995.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride512b |
+| global_pointer_chase_4096kb_stride1024b | 263833.0 | 263874.5 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride1024b |
 | global_pointer_chase_4096kb_stride4096b | 38940.0 | 38940.0 | False | LDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#global_pointer_chase_4096kb_stride4096b |
 | tensorcore_wmma_fp16_probe | 2.0 | 2.0 | False | HMMA present (2); static 2; dynamic payload 1; strict count mismatch | sass_manifest.json#tensorcore_wmma_fp16_probe |
 | tensorcore_wmma_bf16_probe | 2.0 | 2.0 | False | HMMA present (2); static 2; dynamic payload 1; strict count mismatch | sass_manifest.json#tensorcore_wmma_bf16_probe |
@@ -308,6 +308,24 @@
 | fp8_unpack_ilp8_throughput | 12.0 | 13.5 | False | F2FP present (10); static 10; dynamic payload 8192; strict count mismatch | sass_manifest.json#fp8_unpack_ilp8_throughput |
 | fp8_unpack_ilp16_throughput | 12.0 | 13.5 | False | F2FP present (10); static 10; dynamic payload 16384; strict count mismatch | sass_manifest.json#fp8_unpack_ilp16_throughput |
 | fp8_unpack_ilp32_throughput | 12.0 | 13.5 | False | F2FP present (10); static 10; dynamic payload 32768; strict count mismatch | sass_manifest.json#fp8_unpack_ilp32_throughput |
+| fp4_convert_ilp1_throughput | 12.0 | 13.0 | False | F2FP present (5); static 5; dynamic payload 1024; strict count mismatch | sass_manifest.json#fp4_convert_ilp1_throughput |
+| fp4_convert_ilp2_throughput | 17.0 | 18.0 | False | F2FP present (10); static 10; dynamic payload 2048; strict count mismatch | sass_manifest.json#fp4_convert_ilp2_throughput |
+| fp4_convert_ilp4_throughput | 41.0 | 42.0 | False | F2FP present (20); static 20; dynamic payload 4096; strict count mismatch | sass_manifest.json#fp4_convert_ilp4_throughput |
+| fp4_convert_ilp8_throughput | 67.0 | 68.0 | False | F2FP present (40); static 40; dynamic payload 8192; strict count mismatch | sass_manifest.json#fp4_convert_ilp8_throughput |
+| fp4_convert_ilp16_throughput | 75.0 | 76.0 | False | F2FP present (40); static 40; dynamic payload 16384; strict count mismatch | sass_manifest.json#fp4_convert_ilp16_throughput |
+| fp4_convert_ilp32_throughput | 109.0 | 113.0 | False | F2FP present (24); static 24; dynamic payload 32768; strict count mismatch | sass_manifest.json#fp4_convert_ilp32_throughput |
+| fp6_convert_ilp1_throughput | 12.0 | 13.0 | False | F2FP present (5); static 5; dynamic payload 1024; strict count mismatch | sass_manifest.json#fp6_convert_ilp1_throughput |
+| fp6_convert_ilp2_throughput | 17.0 | 20.0 | False | F2FP present (10); static 10; dynamic payload 2048; strict count mismatch | sass_manifest.json#fp6_convert_ilp2_throughput |
+| fp6_convert_ilp4_throughput | 43.0 | 44.0 | False | F2FP present (20); static 20; dynamic payload 4096; strict count mismatch | sass_manifest.json#fp6_convert_ilp4_throughput |
+| fp6_convert_ilp8_throughput | 71.0 | 72.0 | False | F2FP present (40); static 40; dynamic payload 8192; strict count mismatch | sass_manifest.json#fp6_convert_ilp8_throughput |
+| fp6_convert_ilp16_throughput | 79.0 | 80.0 | False | F2FP present (40); static 40; dynamic payload 16384; strict count mismatch | sass_manifest.json#fp6_convert_ilp16_throughput |
+| fp6_convert_ilp32_throughput | 109.0 | 113.0 | False | F2FP present (24); static 24; dynamic payload 32768; strict count mismatch | sass_manifest.json#fp6_convert_ilp32_throughput |
+| mx_convert_ilp1_throughput | 12.0 | 13.0 | False | F2FP present (5); static 5; dynamic payload 1024; strict count mismatch | sass_manifest.json#mx_convert_ilp1_throughput |
+| mx_convert_ilp2_throughput | 17.0 | 20.0 | False | F2FP present (10); static 10; dynamic payload 2048; strict count mismatch | sass_manifest.json#mx_convert_ilp2_throughput |
+| mx_convert_ilp4_throughput | 43.0 | 44.0 | False | F2FP present (20); static 20; dynamic payload 4096; strict count mismatch | sass_manifest.json#mx_convert_ilp4_throughput |
+| mx_convert_ilp8_throughput | 71.0 | 72.0 | False | F2FP present (40); static 40; dynamic payload 8192; strict count mismatch | sass_manifest.json#mx_convert_ilp8_throughput |
+| mx_convert_ilp16_throughput | 79.0 | 80.0 | False | F2FP present (40); static 40; dynamic payload 16384; strict count mismatch | sass_manifest.json#mx_convert_ilp16_throughput |
+| mx_convert_ilp32_throughput | 109.0 | 113.0 | False | F2FP present (24); static 24; dynamic payload 32768; strict count mismatch | sass_manifest.json#mx_convert_ilp32_throughput |
 | s2r_ilp1_throughput | 58383.0 | 58383.0 | False | S2UR present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#s2r_ilp1_throughput |
 | s2r_ilp2_throughput | 100367.0 | 100367.0 | False | S2UR present (2); static 2; dynamic payload 2048; strict count mismatch | sass_manifest.json#s2r_ilp2_throughput |
 | s2r_ilp4_throughput | 184335.0 | 184335.0 | False | S2UR present (4); static 4; dynamic payload 4096; strict count mismatch | sass_manifest.json#s2r_ilp4_throughput |
@@ -352,16 +370,16 @@
 | active_warp_iadd3_w32 | 16649.0 | 16665.0 | False | IADD3 present (18); static 18; dynamic payload 1024; strict count mismatch | sass_manifest.json#active_warp_iadd3_w32 |
 | active_warp_iadd3_w48 | 12471.0 | 12490.0 | False | IADD3 present (18); static 18; dynamic payload 1024; strict count mismatch | sass_manifest.json#active_warp_iadd3_w48 |
 | active_warp_iadd3_w64 | 16649.0 | 16665.0 | False | IADD3 present (18); static 18; dynamic payload 1024; strict count mismatch | sass_manifest.json#active_warp_iadd3_w64 |
-| cp_async_latency_16b | 291954.0 | 291989.5 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_latency_16b |
-| cp_async_throughput_16b_x16 | 23771.0 | 23843.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_throughput_16b_x16 |
-| cp_async_inflight_depth_1 | 289826.0 | 290571.0 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_1 |
-| cp_async_inflight_depth_2 | 145996.0 | 146351.0 | False | LDGSTS present (30); static 30; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_2 |
-| cp_async_inflight_depth_4 | 75096.0 | 75288.5 | False | LDGSTS present (60); static 60; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_4 |
-| cp_async_inflight_depth_8 | 40657.0 | 40728.0 | False | LDGSTS present (120); static 120; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_8 |
-| cp_async_inflight_depth_16 | 23515.0 | 23575.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_16 |
+| cp_async_latency_16b | 281737.0 | 281772.5 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_latency_16b |
+| cp_async_throughput_16b_x16 | 23142.0 | 23180.5 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_throughput_16b_x16 |
+| cp_async_inflight_depth_1 | 280400.0 | 281095.5 | False | LDGSTS present (29); static 29; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_1 |
+| cp_async_inflight_depth_2 | 140961.0 | 141343.0 | False | LDGSTS present (30); static 30; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_2 |
+| cp_async_inflight_depth_4 | 72616.0 | 72893.0 | False | LDGSTS present (60); static 60; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_4 |
+| cp_async_inflight_depth_8 | 39504.0 | 39576.0 | False | LDGSTS present (120); static 120; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_8 |
+| cp_async_inflight_depth_16 | 22926.0 | 22995.0 | False | LDGSTS present (240); static 240; dynamic payload 1024; strict count mismatch | sass_manifest.json#cp_async_inflight_depth_16 |
 | mbarrier_init_arrive_latency | 40332.0 | 40332.0 | False | SYNCS present (58); static 58; dynamic payload 1024; strict count mismatch | sass_manifest.json#mbarrier_init_arrive_latency |
 | dsmem_remote_shared_load_latency | 16754.0 | 16754.0 | False | LD present (29); static 29; dynamic payload 1024; strict count mismatch | sass_manifest.json#dsmem_remote_shared_load_latency |
-| tma_1d_global_to_shared_bandwidth | 358612.0 | 358614.0 | False | UTMALDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#tma_1d_global_to_shared_bandwidth |
+| tma_1d_global_to_shared_bandwidth | 358612.0 | 358612.0 | False | UTMALDG present (1); static 1; dynamic payload 1024; strict count mismatch | sass_manifest.json#tma_1d_global_to_shared_bandwidth |
 
 ### Instruction Matrix Status
 | Instruction | Category | Status | Compile | Latency | Throughput | Measured cases | Compile probes | Notes |
@@ -409,9 +427,9 @@
 | FP32_BF16_CONVERT | conversion_pack | measured | runtime_supported | not_measured | measured | fp32_bf16_ilp16_throughput, fp32_bf16_ilp1_throughput, fp32_bf16_ilp2_throughput, fp32_bf16_ilp32_throughput, fp32_bf16_ilp4_throughput, fp32_bf16_ilp8_throughput | fp32_bf16_convert_compile_probe | Benchmark rows exist with opcode evidence, but strict dynamic SASS count validation is not complete. |
 | FP8_PACK | conversion_pack | measured | runtime_supported | not_measured | measured | fp8_pack_ilp16_throughput, fp8_pack_ilp1_throughput, fp8_pack_ilp2_throughput, fp8_pack_ilp32_throughput, fp8_pack_ilp4_throughput, fp8_pack_ilp8_throughput | fp8_pack_compile_probe | Benchmark rows exist with opcode evidence, but strict dynamic SASS count validation is not complete. |
 | FP8_UNPACK | conversion_pack | measured | runtime_supported | not_measured | measured | fp8_unpack_ilp16_throughput, fp8_unpack_ilp1_throughput, fp8_unpack_ilp2_throughput, fp8_unpack_ilp32_throughput, fp8_unpack_ilp4_throughput, fp8_unpack_ilp8_throughput | fp8_unpack_compile_probe | Benchmark rows exist with opcode evidence, but strict dynamic SASS count validation is not complete. |
-| FP4_CONVERT | conversion_pack | runtime_supported | runtime_supported | not_measured | not_measured | none | fp4_convert_compile_probe | Runtime probe launched successfully; latency/throughput benchmark is not measured yet. |
-| FP6_CONVERT | conversion_pack | runtime_supported | runtime_supported | not_measured | not_measured | none | fp6_convert_compile_probe | Runtime probe launched successfully; latency/throughput benchmark is not measured yet. |
-| MX_CONVERT | conversion_pack | runtime_supported | runtime_supported | not_measured | not_measured | none | mx_convert_compile_probe | Runtime probe launched successfully; latency/throughput benchmark is not measured yet. expected SASS opcode F2FP was not observed |
+| FP4_CONVERT | conversion_pack | measured | runtime_supported | not_measured | measured | fp4_convert_ilp16_throughput, fp4_convert_ilp1_throughput, fp4_convert_ilp2_throughput, fp4_convert_ilp32_throughput, fp4_convert_ilp4_throughput, fp4_convert_ilp8_throughput | fp4_convert_compile_probe | Benchmark rows exist with opcode evidence, but strict dynamic SASS count validation is not complete. sm_110a native narrow-conversion probes lower FP4 e2m1 packing to F2FP; sm_110 baseline probes may still compile without an observed F2FP opcode. |
+| FP6_CONVERT | conversion_pack | measured | runtime_supported | not_measured | measured | fp6_convert_ilp16_throughput, fp6_convert_ilp1_throughput, fp6_convert_ilp2_throughput, fp6_convert_ilp32_throughput, fp6_convert_ilp4_throughput, fp6_convert_ilp8_throughput | fp6_convert_compile_probe | Benchmark rows exist with opcode evidence, but strict dynamic SASS count validation is not complete. sm_110a native narrow-conversion probes lower FP6 e3m2 packing to F2FP; sm_110 baseline probes may still compile without an observed F2FP opcode. |
+| MX_CONVERT | conversion_pack | measured | runtime_supported | not_measured | measured | mx_convert_ilp16_throughput, mx_convert_ilp1_throughput, mx_convert_ilp2_throughput, mx_convert_ilp32_throughput, mx_convert_ilp4_throughput, mx_convert_ilp8_throughput | mx_convert_compile_probe | Benchmark rows exist with opcode evidence, but strict dynamic SASS count validation is not complete. |
 
 ## 4. Pipeline / Issue / Scheduler
 - Issue-pipeline artifact outputs generated from summary rows:
@@ -458,11 +476,11 @@
 - 1 tensorcore feature-status row recorded.
 - FP8 official platform support is noted separately from the bounded WMMA C++ API probe status.
 - CUTLASS profiler status recorded: measured.
-- CUTLASS Blackwell FP8 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 20.1166 TFLOP/s, SASS UTCQMMA count 2.
-- CUTLASS Blackwell NVFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 9.25588 TFLOP/s, SASS UTCOMMA count 8.
-- CUTLASS Blackwell MXFP8/MXFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 2.73182 TFLOP/s, SASS UTCQMMA count 16.
-- CUTLASS Blackwell NVFP4 Sparse measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 11.9769 TFLOP/s, SASS UTCOMMA count 2.
-- CUTLASS-derived Blackwell MXFP8/MXFP6 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 2.7088 TFLOP/s, SASS UTCQMMA count 16.
+- CUTLASS Blackwell FP8 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 17.469 TFLOP/s, SASS UTCQMMA count 2.
+- CUTLASS Blackwell NVFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 9.62769 TFLOP/s, SASS UTCOMMA count 8.
+- CUTLASS Blackwell MXFP8/MXFP4 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 2.73494 TFLOP/s, SASS UTCQMMA count 16.
+- CUTLASS Blackwell NVFP4 Sparse measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 11.8 TFLOP/s, SASS UTCOMMA count 2.
+- CUTLASS-derived Blackwell MXFP8/MXFP6 measured through the TCGen05 Tensor Core path: m=512,n=512,k=512, 2.68169 TFLOP/s, SASS UTCQMMA count 16.
 - Tensorcore artifact outputs generated from bounded probe rows:
   - `tensorcore_feature_matrix.md`
   - `tensorcore_latency_throughput.csv`

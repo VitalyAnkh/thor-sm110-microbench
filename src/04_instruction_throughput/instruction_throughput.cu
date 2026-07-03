@@ -1,5 +1,7 @@
 #include <cuda_runtime.h>
 #include <cuda_fp8.h>
+#include <cuda_fp4.h>
+#include <cuda_fp6.h>
 
 #include <iostream>
 #include <string>
@@ -103,6 +105,15 @@ constexpr const char* kThroughputCaseNames[] = {
     "fp8_unpack_ilp1_throughput", "fp8_unpack_ilp2_throughput",
     "fp8_unpack_ilp4_throughput", "fp8_unpack_ilp8_throughput",
     "fp8_unpack_ilp16_throughput", "fp8_unpack_ilp32_throughput",
+    "fp4_convert_ilp1_throughput", "fp4_convert_ilp2_throughput",
+    "fp4_convert_ilp4_throughput", "fp4_convert_ilp8_throughput",
+    "fp4_convert_ilp16_throughput", "fp4_convert_ilp32_throughput",
+    "fp6_convert_ilp1_throughput", "fp6_convert_ilp2_throughput",
+    "fp6_convert_ilp4_throughput", "fp6_convert_ilp8_throughput",
+    "fp6_convert_ilp16_throughput", "fp6_convert_ilp32_throughput",
+    "mx_convert_ilp1_throughput", "mx_convert_ilp2_throughput",
+    "mx_convert_ilp4_throughput", "mx_convert_ilp8_throughput",
+    "mx_convert_ilp16_throughput", "mx_convert_ilp32_throughput",
     "s2r_ilp1_throughput", "s2r_ilp2_throughput", "s2r_ilp4_throughput",
     "s2r_ilp8_throughput", "s2r_ilp16_throughput", "s2r_ilp32_throughput",
     "bra_ilp1_throughput", "bra_ilp2_throughput", "bra_ilp4_throughput",
@@ -130,7 +141,15 @@ enum class FloatOp { kFfma, kFadd, kFmul };
 enum class DoubleOp { kDadd, kDmul, kDfma };
 enum class SfuOp { kMufuEx2, kMufuLg2, kMufuSin, kMufuCos, kRcp, kRsq, kSqrt };
 enum class WarpOp { kShfl, kVote, kMatch, kRedux };
-enum class ConvertOp { kFp32Fp16, kFp32Bf16, kFp8Pack, kFp8Unpack };
+enum class ConvertOp {
+  kFp32Fp16,
+  kFp32Bf16,
+  kFp8Pack,
+  kFp8Unpack,
+  kFp4Convert,
+  kFp6Convert,
+  kMxConvert
+};
 
 #define THOR_UINT_STEP(idx)                                                             \
   do {                                                                                  \
@@ -248,10 +267,19 @@ enum class ConvertOp { kFp32Fp16, kFp32Bf16, kFp8Pack, kFp8Unpack };
       float2 values = make_float2(cf##idx, cg##idx);                                    \
       __nv_fp8x2_e4m3 packed(values);                                                   \
       c##idx = static_cast<unsigned short>(packed.__x);                                 \
-    } else {                                                                            \
+    } else if constexpr (OP == ConvertOp::kFp8Unpack) {                                 \
       __nv_fp8_e4m3 packed;                                                             \
       packed.__x = static_cast<__nv_fp8_storage_t>(c##idx & 0xffU);                     \
       cf##idx = static_cast<float>(packed);                                             \
+    } else if constexpr (OP == ConvertOp::kFp4Convert) {                                \
+      __nv_fp4_e2m1 packed(cf##idx);                                                     \
+      c##idx = static_cast<unsigned short>(packed.__x);                                 \
+    } else if constexpr (OP == ConvertOp::kFp6Convert) {                                \
+      __nv_fp6_e3m2 packed(cf##idx);                                                     \
+      c##idx = static_cast<unsigned short>(packed.__x);                                 \
+    } else {                                                                            \
+      __nv_fp8_e8m0 scale(cf##idx);                                                      \
+      c##idx = static_cast<unsigned short>(scale.__x);                                  \
     }                                                                                   \
   } while (0)
 
@@ -1202,6 +1230,24 @@ __global__ __launch_bounds__(32, 1) void fp8_unpack_throughput_kernel(
 }
 
 template <int ILP>
+__global__ __launch_bounds__(32, 1) void fp4_convert_throughput_kernel(
+    unsigned long long* cycles, unsigned int* sink, int payload_iterations, int reps) {
+  convert_throughput_body<ILP, ConvertOp::kFp4Convert>(cycles, sink, payload_iterations, reps);
+}
+
+template <int ILP>
+__global__ __launch_bounds__(32, 1) void fp6_convert_throughput_kernel(
+    unsigned long long* cycles, unsigned int* sink, int payload_iterations, int reps) {
+  convert_throughput_body<ILP, ConvertOp::kFp6Convert>(cycles, sink, payload_iterations, reps);
+}
+
+template <int ILP>
+__global__ __launch_bounds__(32, 1) void mx_convert_throughput_kernel(
+    unsigned long long* cycles, unsigned int* sink, int payload_iterations, int reps) {
+  convert_throughput_body<ILP, ConvertOp::kMxConvert>(cycles, sink, payload_iterations, reps);
+}
+
+template <int ILP>
 __global__ __launch_bounds__(32, 1) void s2r_throughput_kernel(
     unsigned long long* cycles, unsigned int* sink, int payload_iterations, int reps) {
   s2r_throughput_body<ILP>(cycles, sink, payload_iterations, reps);
@@ -1340,6 +1386,9 @@ THOR_RUN_UINT_CASE(fp32_fp16, "fp32_fp16", "F2FP")
 THOR_RUN_UINT_CASE(fp32_bf16, "fp32_bf16", "F2FP")
 THOR_RUN_UINT_CASE(fp8_pack, "fp8_pack", "F2FP")
 THOR_RUN_UINT_CASE(fp8_unpack, "fp8_unpack", "F2FP")
+THOR_RUN_UINT_CASE(fp4_convert, "fp4_convert", "F2FP")
+THOR_RUN_UINT_CASE(fp6_convert, "fp6_convert", "F2FP")
+THOR_RUN_UINT_CASE(mx_convert, "mx_convert", "F2FP")
 THOR_RUN_UINT_CASE(s2r, "s2r", "S2UR")
 THOR_RUN_UINT_CASE(bra, "bra", "BRA")
 THOR_RUN_DOUBLE_CASE(dadd, "dadd", "DADD")
@@ -1495,6 +1544,18 @@ void run_fp8_unpack(std::ostream& out, const thor::BenchConfig& config) {
   THOR_RUN_ILP_GROUP(fp8_unpack);
 }
 
+void run_fp4_convert(std::ostream& out, const thor::BenchConfig& config) {
+  THOR_RUN_ILP_GROUP(fp4_convert);
+}
+
+void run_fp6_convert(std::ostream& out, const thor::BenchConfig& config) {
+  THOR_RUN_ILP_GROUP(fp6_convert);
+}
+
+void run_mx_convert(std::ostream& out, const thor::BenchConfig& config) {
+  THOR_RUN_ILP_GROUP(mx_convert);
+}
+
 void run_s2r(std::ostream& out, const thor::BenchConfig& config) {
   THOR_RUN_ILP_GROUP(s2r);
 }
@@ -1560,6 +1621,11 @@ int main(int argc, char** argv) {
   run_fp32_bf16(out, config);
   run_fp8_pack(out, config);
   run_fp8_unpack(out, config);
+  if (config.arch == "sm_110a") {
+    run_fp4_convert(out, config);
+    run_fp6_convert(out, config);
+    run_mx_convert(out, config);
+  }
   run_s2r(out, config);
   run_bra(out, config);
   run_dadd(out, config);

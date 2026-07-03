@@ -23,15 +23,15 @@
     <section id="abstract" class="paper-section">
       <h2>摘要</h2>
       <p>本文是 <code>thor-sm110-microbench</code> 的中文论文式综述页，目标不是复述所有原始表格，而是把本机 Jetson Thor 上已经跑通的 microbenchmark、SASS 反汇编、CUDA API 返回值、CUTLASS/TCGen05 证据、功耗日志和发布工件组织成一篇可以连续阅读的微架构解读。</p>
-      <p>当前公开页面基于 Phase 39 all-suite：官方 CUDA samples <code>deviceQuery</code> 返回 <code>cuda_samples_deviceQuery_stdout.txt</code>，设备为 <strong>NVIDIA Thor</strong>，compute capability 为 <strong>11.0</strong>。所有“结论”都被分成实测、推测模型和待证三类，避免把 SM_120 或桌面 Blackwell 的结论直接迁移到 Thor。</p>
+      <p>当前公开页面基于 <code>phase42_all_sm110a_convert_20260703_161245</code>：官方 CUDA samples <code>deviceQuery</code> 返回 <code>cuda_samples_deviceQuery_stdout.txt</code>，设备为 <strong>NVIDIA Thor</strong>，compute capability 为 <strong>11.0</strong>。所有“结论”都被分成实测、推测模型和待证三类，避免把 SM_120 或桌面 Blackwell 的结论直接迁移到 Thor。</p>
       <div class="metric-grid"><article class="metric-card"><strong>NVIDIA Thor</strong><span>设备</span><p>来自本机 CUDA device query。</p></article>
 <article class="metric-card"><strong>11.0</strong><span>Compute Capability</span><p>以本机 deviceQuery 为准。</p></article>
 <article class="metric-card"><strong>20</strong><span>SM 数</span><p>用于 active-SM 与吞吐归一化。</p></article>
 <article class="metric-card"><strong>32.0 MiB</strong><span>L2 Cache</span><p>CUDA runtime 属性。</p></article>
 <article class="metric-card"><strong>122.8 GiB</strong><span>全局内存</span><p>CUDA runtime 属性。</p></article>
-<article class="metric-card"><strong>326</strong><span>benchmark 行</span><p>Phase 39 all-suite summary rows。</p></article>
-<article class="metric-card"><strong>326/326</strong><span>opcode evidence</span><p>SASS 中出现预期 opcode 的行数。</p></article>
-<article class="metric-card"><strong>1/326</strong><span>strict SASS</span><p>静态指令数严格匹配动态 payload 的行数。</p></article></div>
+<article class="metric-card"><strong>344</strong><span>benchmark 行</span><p>phase42_all_sm110a_convert_20260703_161245 summary rows。</p></article>
+<article class="metric-card"><strong>344/344</strong><span>opcode evidence</span><p>SASS 中出现预期 opcode 的行数。</p></article>
+<article class="metric-card"><strong>1/344</strong><span>strict SASS</span><p>静态指令数严格匹配动态 payload 的行数。</p></article></div>
     </section>
 
     <section id="toc" class="paper-section">
@@ -54,7 +54,7 @@
     <section id="evidence" class="paper-section">
       <h2>证据边界与方法</h2>
       <p>本研究采用和公开 SM_120 microbenchmark 工作相近的方法：构造小内核、用 <code>clock64()</code> 计时、保留 raw JSONL、dump SASS，并把每个 case 的编译 flag、工具版本、运行参数和 SASS 验证结果写进 manifest。不同之处是：Thor 的结论只从本机证据推出，SM_120 只作为方法参考。</p>
-      <p>当前报告页不是“广告规格表”。例如 Tensor Core 的 FP8/FP4/MX 结论来自本地 CUTLASS Blackwell TCGen05 路径和 SASS opcode，而不是只因为官方材料提到平台支持 FP8。NVIDIA 官方 Jetson Thor 介绍把 Thor 放在 Blackwell 平台语境下，并列出 FP4、FP8、Transformer Engine 等能力；本文只把这些作为平台能力背景，微基准结论仍以本仓库实测为准。</p>
+      <p>当前报告页不是“广告规格表”。例如 Tensor Core 的 FP8/FP4/MX 结论来自本地 CUTLASS Blackwell TCGen05 路径和 SASS opcode，而不是只因为官方材料提到平台支持 FP8。NVIDIA 官方 Jetson Thor 介绍把 Thor/T5000 放在 Blackwell GPU 平台语境下，列出 96 个第五代 Tensor Core、最高 sparse FP4 AI compute，并说明 Transformer Engine 可在 FP4/FP8 精度间动态切换；本文只把这些作为平台能力背景，微基准结论仍以本仓库实测为准。</p>
       <ul class="claim-list">
         <li><span class="claim measured">实测</span>：CUDA API、deviceQuery、benchmark raw rows、SASS、CUTLASS 输出或 tegrastats/hwmon 直接支持。</li>
         <li><span class="claim inferred">推测模型</span>：例如功耗线性模型，只用于解释趋势，不当作硬件真相。</li>
@@ -78,7 +78,8 @@
 
     <section id="instructions" class="paper-section">
       <h2>指令延迟与吞吐</h2>
-      <p>指令矩阵覆盖整数、FP32/FP64、SFU/MUFU、warp collective、conversion/pack 等 46 个状态行，其中 40 个已经有 measured 状态。多数 looped kernel 的静态 SASS opcode 数不会等于动态 payload 数，因此报告把“opcode evidence”和“strict count match”拆开呈现。</p>
+      <p>指令矩阵覆盖整数、FP32/FP64、SFU/MUFU、warp collective、conversion/pack 等 46 个状态行，其中 43 个已经有 measured 状态。多数 looped kernel 的静态 SASS opcode 数不会等于动态 payload 数，因此报告把“opcode evidence”和“strict count match”拆开呈现。</p>
+      <p>本轮 sm_110a narrow-conversion slice 已把 3/3 个 FP4/FP6/MX 状态行推进到 throughput measured，且均有 F2FP opcode evidence。 这修正了早期只看 <code>sm_110</code> baseline 时的过度保守判断：Thor 的官方 Blackwell/FP4/FP8 平台能力需要和本机 <code>sm_110a</code> SASS 路径对齐，而不是只用 baseline fallback 结果外推。</p>
       <div class="split-list">
         <div>
           <h3>已测代表项</h3>
@@ -96,16 +97,13 @@
 <li><strong>INT32_MUL</strong>：measured，latency=measured，throughput=measured。</li>
 <li><strong>INT64_ADD</strong>：measured，latency=measured，throughput=measured。</li>
 <li><strong>INT64_MUL</strong>：measured，latency=measured，throughput=measured。</li>
-<li>其余 26 个指令族见 manifest 和参数 JSON。</li></ul>
+<li>其余 29 个指令族见 manifest 和参数 JSON。</li></ul>
         </div>
         <div>
           <h3>残余待证项</h3>
           <ul><li><strong>INT32_DIV</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li>
 <li><strong>INT64_DIV</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li>
-<li><strong>P2R</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li>
-<li><strong>FP4_CONVERT</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li>
-<li><strong>FP6_CONVERT</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li>
-<li><strong>MX_CONVERT</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li></ul>
+<li><strong>P2R</strong>：runtime probe 有证据，但当前没有可防御的 native opcode/计时路径。</li></ul>
         </div>
       </div>
     </section>
@@ -135,15 +133,15 @@
       <h2>Tensor Core 与 TCGen05</h2>
       <p>Thor 的 Blackwell Tensor Core 路径不能只用 WMMA API 判断。WMMA probe 给出 FP16/BF16/TF32/INT8 兼容性；FP8、NVFP4、MX/block-scale、sparse 和 FP6 则通过 CUTLASS Blackwell / TCGen05 例程或本地派生 probe 记录。</p>
       <p>TCGen05 相关行数：WMMA/feature rows 1，CUTLASS rows 9。</p>
-      <ul><li><strong>fp16</strong>：arch=sm_110，shape=m=256,n=128,k=64，throughput=0.148076 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
-<li><strong>bf16</strong>：arch=sm_110，shape=m=256,n=128,k=64，throughput=0.148076 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
-<li><strong>tf32</strong>：arch=sm_110，shape=m=256,n=128,k=64，throughput=0.122016 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
-<li><strong>int8</strong>：arch=sm_110，shape=m=256,n=128,k=64，throughput=0.159489 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
-<li><strong>CUTLASS Blackwell FP8</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=20.1166 TFLOP/s，SASS=UTCQMMA，source=cutlass_example_70_blackwell_fp8_gemm。</li>
-<li><strong>CUTLASS Blackwell NVFP4</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=9.25588 TFLOP/s，SASS=UTCOMMA，source=cutlass_example_72a_blackwell_nvfp4_bf16_gemm。</li>
-<li><strong>CUTLASS Blackwell MXFP8/MXFP4</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=2.73182 TFLOP/s，SASS=UTCQMMA，source=cutlass_example_72c_blackwell_mixed_mxfp8_mxfp4_bf16_gemm。</li>
-<li><strong>CUTLASS Blackwell NVFP4 Sparse</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=11.9769 TFLOP/s，SASS=UTCOMMA，source=cutlass_example_84a_blackwell_nvfp4_bf16_sparse_gemm。</li>
-<li><strong>CUTLASS-derived Blackwell MXFP8/MXFP6</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=2.7088 TFLOP/s，SASS=UTCQMMA，source=cutlass_derived_72d_blackwell_mixed_mxfp8_mxfp6_bf16_gemm。</li></ul>
+      <ul><li><strong>fp16</strong>：arch=sm_110a，shape=m=256,n=128,k=64，throughput=0.148021 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
+<li><strong>bf16</strong>：arch=sm_110a，shape=m=256,n=128,k=64，throughput=0.148076 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
+<li><strong>tf32</strong>：arch=sm_110a，shape=m=256,n=128,k=64，throughput=0.0952672 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
+<li><strong>int8</strong>：arch=sm_110a，shape=m=256,n=128,k=64，throughput=0.13644 TFLOP/s，SASS=未记录，source=cutlass_profiler。</li>
+<li><strong>CUTLASS Blackwell FP8</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=17.469 TFLOP/s，SASS=UTCQMMA，source=cutlass_example_70_blackwell_fp8_gemm。</li>
+<li><strong>CUTLASS Blackwell NVFP4</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=9.62769 TFLOP/s，SASS=UTCOMMA，source=cutlass_example_72a_blackwell_nvfp4_bf16_gemm。</li>
+<li><strong>CUTLASS Blackwell MXFP8/MXFP4</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=2.73494 TFLOP/s，SASS=UTCQMMA，source=cutlass_example_72c_blackwell_mixed_mxfp8_mxfp4_bf16_gemm。</li>
+<li><strong>CUTLASS Blackwell NVFP4 Sparse</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=11.8 TFLOP/s，SASS=UTCOMMA，source=cutlass_example_84a_blackwell_nvfp4_bf16_sparse_gemm。</li>
+<li><strong>CUTLASS-derived Blackwell MXFP8/MXFP6</strong>：arch=sm_110a，shape=m=512,n=512,k=512，throughput=2.68169 TFLOP/s，SASS=UTCQMMA，source=cutlass_derived_72d_blackwell_mixed_mxfp8_mxfp6_bf16_gemm。</li></ul>
     </section>
 
     <section id="workload" class="paper-section">
@@ -166,9 +164,9 @@
 
     <section id="limits" class="paper-section">
       <h2>局限与下一步</h2>
-      <p>当前公开版本已经包含可访问网页、代码、报告和 Phase 39 summary artifacts，但 requirement audit 仍为 partial：这反映的是研究范围很大，而不是页面发布失败。下一步应继续只推进能被证据支持的项目。</p>
+      <p>当前公开版本已经包含可访问网页、代码、报告和 <code>phase42_all_sm110a_convert_20260703_161245</code> summary artifacts，但 requirement audit 仍为 partial：这反映的是研究范围很大，而不是页面发布失败。下一步应继续只推进能被证据支持的项目。</p>
       <ul>
-        <li>继续寻找 division、P2R、FP4/FP6、MX residual latency 的 native opcode 或 architecture-specific timing 方法。</li>
+        <li>继续寻找 INT32_DIV、INT64_DIV、P2R residual latency/throughput 的 native opcode 或 architecture-specific timing 方法。</li>
         <li>扩大 CUTLASS / workload shape sweep，但保留 correctness、SASS 和 kernel-name evidence。</li>
         <li>把更多 raw run 摘要压缩成可发布的小表，而不是上传完整 16G raw tree。</li>
       </ul>

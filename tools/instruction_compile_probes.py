@@ -508,7 +508,7 @@ result = static_cast<unsigned long long>(__float_as_uint(r));
     _probe(
         "FP4_CONVERT",
         "conversion_pack",
-        None,
+        "F2FP",
         """
 float a = 1.0f + static_cast<float>(threadIdx.x & 3);
 __nv_fp4_e2m1 packed(a);
@@ -519,7 +519,7 @@ result = static_cast<unsigned long long>(packed.__x);
     _probe(
         "FP6_CONVERT",
         "conversion_pack",
-        None,
+        "F2FP",
         """
 float a = 1.0f + static_cast<float>(threadIdx.x & 3);
 __nv_fp6_e3m2 packed(a);

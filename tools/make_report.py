@@ -416,6 +416,29 @@ def build_paper_html(input_dir, params):
     subtitle = "基于本机 microbenchmark、SASS 和功耗日志的可审计长文版解读"
     repo_url = "https://github.com/VitalyAnkh/thor-sm110-microbench"
     pages_url = "https://vitalyankh.github.io/thor-sm110-microbench/"
+    run_label = Path(input_dir).name or "当前 manifest"
+    residual_names = [str(row.get("instruction", "unknown")) for row in residual_instr]
+    residual_label = "、".join(residual_names) if residual_names else "无"
+    residual_next_item = (
+        f"继续寻找 {residual_label} residual latency/throughput 的 native opcode 或 architecture-specific timing 方法。"
+        if residual_names
+        else "当前没有 residual runtime-supported-only 指令行；后续新增指令时继续保持 SASS 和计时证据同步。"
+    )
+    narrow_convert_instr = [
+        row
+        for row in status_rows
+        if row.get("instruction") in {"FP4_CONVERT", "FP6_CONVERT", "MX_CONVERT"}
+    ]
+    narrow_convert_measured = [
+        row
+        for row in narrow_convert_instr
+        if row.get("throughput_status") == "measured" and row.get("sass_opcode_present") is True
+    ]
+    narrow_convert_note = (
+        f"本轮 sm_110a narrow-conversion slice 已把 {len(narrow_convert_measured)}/3 个 FP4/FP6/MX 状态行推进到 throughput measured，且均有 F2FP opcode evidence。"
+        if narrow_convert_instr
+        else "当前 manifest 未包含 FP4/FP6/MX narrow-conversion 状态行。"
+    )
 
     metrics = "\n".join(
         [
@@ -424,7 +447,7 @@ def build_paper_html(input_dir, params):
             _paper_metric("SM 数", _fmt_int(device.get("multiProcessorCount")), "用于 active-SM 与吞吐归一化。"),
             _paper_metric("L2 Cache", _fmt_bytes(device.get("l2CacheSize")), "CUDA runtime 属性。"),
             _paper_metric("全局内存", _fmt_bytes(device.get("totalGlobalMem")), "CUDA runtime 属性。"),
-            _paper_metric("benchmark 行", _fmt_int(len(benchmarks)), "Phase 39 all-suite summary rows。"),
+            _paper_metric("benchmark 行", _fmt_int(len(benchmarks)), f"{run_label} summary rows。"),
             _paper_metric("opcode evidence", f"{opcode_present}/{len(benchmarks)}", "SASS 中出现预期 opcode 的行数。"),
             _paper_metric("strict SASS", f"{strict_count}/{len(benchmarks)}", "静态指令数严格匹配动态 payload 的行数。"),
         ]
@@ -443,8 +466,9 @@ def build_paper_html(input_dir, params):
         or "<li>当前 manifest 中没有残余 runtime-supported-only 指令行。</li>"
     )
     official_fp_note = (
-        "NVIDIA 官方 Jetson Thor 介绍把 Thor 放在 Blackwell 平台语境下，并列出 FP4、FP8、"
-        "Transformer Engine 等能力；本文只把这些作为平台能力背景，微基准结论仍以本仓库实测为准。"
+        "NVIDIA 官方 Jetson Thor 介绍把 Thor/T5000 放在 Blackwell GPU 平台语境下，列出 96 个第五代 Tensor Core、"
+        "最高 sparse FP4 AI compute，并说明 Transformer Engine 可在 FP4/FP8 精度间动态切换；本文只把这些作为"
+        "平台能力背景，微基准结论仍以本仓库实测为准。"
     )
 
     return f"""<!doctype html>
@@ -472,7 +496,7 @@ def build_paper_html(input_dir, params):
     <section id="abstract" class="paper-section">
       <h2>摘要</h2>
       <p>本文是 <code>thor-sm110-microbench</code> 的中文论文式综述页，目标不是复述所有原始表格，而是把本机 Jetson Thor 上已经跑通的 microbenchmark、SASS 反汇编、CUDA API 返回值、CUTLASS/TCGen05 证据、功耗日志和发布工件组织成一篇可以连续阅读的微架构解读。</p>
-      <p>当前公开页面基于 Phase 39 all-suite：官方 CUDA samples <code>deviceQuery</code> 返回 <code>{html.escape(str(cuda_samples.get('stdout_artifact', 'unavailable')))}</code>，设备为 <strong>{html.escape(str(device.get('name', 'unknown')))}</strong>，compute capability 为 <strong>{html.escape(str(device.get('compute_capability', 'unknown')))}</strong>。所有“结论”都被分成实测、推测模型和待证三类，避免把 SM_120 或桌面 Blackwell 的结论直接迁移到 Thor。</p>
+      <p>当前公开页面基于 <code>{html.escape(run_label)}</code>：官方 CUDA samples <code>deviceQuery</code> 返回 <code>{html.escape(str(cuda_samples.get('stdout_artifact', 'unavailable')))}</code>，设备为 <strong>{html.escape(str(device.get('name', 'unknown')))}</strong>，compute capability 为 <strong>{html.escape(str(device.get('compute_capability', 'unknown')))}</strong>。所有“结论”都被分成实测、推测模型和待证三类，避免把 SM_120 或桌面 Blackwell 的结论直接迁移到 Thor。</p>
       <div class="metric-grid">{metrics}</div>
     </section>
 
@@ -514,6 +538,7 @@ def build_paper_html(input_dir, params):
     <section id="instructions" class="paper-section">
       <h2>指令延迟与吞吐</h2>
       <p>指令矩阵覆盖整数、FP32/FP64、SFU/MUFU、warp collective、conversion/pack 等 {html.escape(str(len(status_rows)))} 个状态行，其中 {html.escape(str(len(measured_instr)))} 个已经有 measured 状态。多数 looped kernel 的静态 SASS opcode 数不会等于动态 payload 数，因此报告把“opcode evidence”和“strict count match”拆开呈现。</p>
+      <p>{html.escape(narrow_convert_note)} 这修正了早期只看 <code>sm_110</code> baseline 时的过度保守判断：Thor 的官方 Blackwell/FP4/FP8 平台能力需要和本机 <code>sm_110a</code> SASS 路径对齐，而不是只用 baseline fallback 结果外推。</p>
       <div class="split-list">
         <div>
           <h3>已测代表项</h3>
@@ -574,9 +599,9 @@ def build_paper_html(input_dir, params):
 
     <section id="limits" class="paper-section">
       <h2>局限与下一步</h2>
-      <p>当前公开版本已经包含可访问网页、代码、报告和 Phase 39 summary artifacts，但 requirement audit 仍为 partial：这反映的是研究范围很大，而不是页面发布失败。下一步应继续只推进能被证据支持的项目。</p>
+      <p>当前公开版本已经包含可访问网页、代码、报告和 <code>{html.escape(run_label)}</code> summary artifacts，但 requirement audit 仍为 partial：这反映的是研究范围很大，而不是页面发布失败。下一步应继续只推进能被证据支持的项目。</p>
       <ul>
-        <li>继续寻找 division、P2R、FP4/FP6、MX residual latency 的 native opcode 或 architecture-specific timing 方法。</li>
+        <li>{html.escape(residual_next_item)}</li>
         <li>扩大 CUTLASS / workload shape sweep，但保留 correctness、SASS 和 kernel-name evidence。</li>
         <li>把更多 raw run 摘要压缩成可发布的小表，而不是上传完整 16G raw tree。</li>
       </ul>
